@@ -505,11 +505,11 @@ function ribbonMaps(){const H=512,W=16;const c=document.createElement('canvas');
   return [t1,t2]}
 const [ribMap,ribMR]=ribbonMaps();
 const ribT={value:0};
-function ribbonMaterial(){const u={uShow:{value:0},uNotch:{value:.01},uTime:ribT,uSway:{value:0}};
+function ribbonMaterial(){const u={uShow:{value:0},uNotch:{value:.01},uTime:ribT,uSway:{value:0},uIdle:{value:0}};
   const m=new THREE.MeshPhysicalMaterial({map:ribMap,metalnessMap:ribMR,roughnessMap:ribMR,metalness:1,roughness:1,side:THREE.DoubleSide,
     envMap:envProd,envMapIntensity:1.15,sheen:.18,sheenRoughness:.35,sheenColor:new THREE.Color('#ffffff'),clearcoat:0});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;uniform float uSway;attribute float lr;attribute float ao;varying float vLr;varying float vAo;varying float vAc;varying float vAu;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=uSway*sin(uTime*1.1+lr*22.)*.1*smoothstep(.8,1.,lr);')
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;uniform float uSway;uniform float uIdle;attribute float lr;attribute float ao;varying float vLr;varying float vAo;varying float vAc;varying float vAu;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=uSway*sin(uTime*1.1+lr*22.)*.1*smoothstep(.8,1.,lr);\n/* 그려지는 모션이 끝난 뒤: 상하좌우로 아주 조금(화면 기준 10px 이하) 출렁임 */transformed.x+=uIdle*.035*sin(uTime*.7+lr*6.3);transformed.y+=uIdle*.035*sin(uTime*.9+lr*8.1+1.3);')
       .replace('#include <uv_vertex>','#include <uv_vertex>\nvLr=lr;vAo=ao;vAc=uv.y;vAu=uv.x;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uShow;uniform float uNotch;uniform float uTime;varying float vLr;varying float vAo;varying float vAc;varying float vAu;')
       .replace('void main() {','void main() {\nfloat eW=abs(vAc*2.-1.);if(vLr>uShow-uNotch*(1.-eW))discard;if(vLr<uNotch*(1.-eW))discard;')
@@ -548,7 +548,8 @@ function profR(prof,yl){return prof?prof(yl):[1,1]}
 function wrapPts(o){// o:{prof, y0,y1 (local heights above base), base, phi0, turns, tilt, gap, n}
   const pts=[],N=Math.ceil(Math.abs(o.turns)*90);
   for(let i=0;i<=N;i++){const k=i/N,ph=(o.phi0+k*o.turns*360)*D2R,yl=o.y0+(o.y1-o.y0)*k,[rx,rz]=profR(o.prof,yl);
-    const fa=(o.flare??24)*D2R*THREE.MathUtils.smoothstep(k,0,.1)*THREE.MathUtils.smoothstep(1-k,0,.1),gg=o.gap+(o.grow??.06)*k*Math.abs(o.turns)+HW*Math.sin(fa);/* 감는 리본의 윗변을 바깥으로 기울여 돌아가는 곳이 사선으로 보이게(아랫변이 제품에 닿지 않게 간격 보정) */
+    const sd=(o.y1*97+o.gap*31+Math.abs(o.turns)*7)%6.283,nz=THREE.MathUtils.clamp(.5+.32*Math.sin(k*Math.abs(o.turns)*4.1+sd)+.22*Math.sin(k*Math.abs(o.turns)*9.7+sd*2.3),0,1),
+      fa=(6+18*nz)*D2R/* 기울기: 24도를 최대로, 6도 아래로는 내려가지 않게 감기는 동안 불규칙하게 */*THREE.MathUtils.smoothstep(k,0,.1)*THREE.MathUtils.smoothstep(1-k,0,.1),gg=o.gap+(o.grow??.06)*k*Math.abs(o.turns)+HW*Math.sin(fa);/* 감는 리본의 윗변을 바깥으로 기울여 돌아가는 곳이 사선으로 보이게(아랫변이 제품에 닿지 않게 간격 보정) */
     const on=V3(Math.sin(ph)/(rx+gg),0,Math.cos(ph)/(rz+gg)).normalize(),up=V3(0,Math.cos(fa),0).addScaledVector(on,Math.sin(fa));
     pts.push({p:V3((rx+gg)*Math.sin(ph),o.base+yl-o.tilt*Math.cos(ph),(o.cz||0)+(rz+gg)*Math.cos(ph)),m:1,up})}
   return pts}
@@ -645,7 +646,7 @@ function prodRib(o){return ()=>{// o: prof, base, wrap{y0,y1,turns,tilt,gap}, en
   return joinPts(ent,W,toL,L,ex)}}
 /* 인트로 리본: 시안(Frame 15) 화면 비율 기준 경로 [가로, 세로, 깊이]. 화면 크기가 바뀌면 다시 계산해 늘 같은 구도로 보이게 함 */
 const HERO_N=[[-0.1286,0.8662,0.30],[0.0187,0.8524,0.32],[0.1167,0.8579,0.35],[0.2227,0.8147,0.40],[0.3365,0.7488,0.45],[0.4153,0.7412,0.50],[0.5229,0.7563,0.55],[0.6363,0.7769,0.60],[0.7382,0.7893,0.65],[0.8176,0.7701,0.72],[0.8601,0.6946,0.80],[0.8346,0.6294,0.88],[0.7779,0.6122,0.95],[0.6986,0.6362,1.02],[0.6402,0.6884,1.10],[0.5909,0.7666,1.18],[0.5654,0.8387,1.22],[0.5671,0.9005,1.26],[0.5938,0.9417,1.30],[0.6759,0.9554,1.33],[0.8153,0.9636,1.36],[0.9479,0.9746,1.38],[1.0612,0.9897,1.40],[1.2028,1.0103,1.42]],
-  HERO_FB=.6233,HERO_FLIP=[4,8,20];/* HERO_FB: 시안 화면에서 제목 아래 끝의 세로 위치. 제목 아래 공간 비율에 맞춰 경로를 위아래로 늘이거나 줄임 */
+  HERO_FB=.6233,HERO_FLIP=[4,20];/* HERO_FB: 시안 화면에서 제목 아래 끝의 세로 위치. 제목 아래 공간 비율에 맞춰 경로를 위아래로 늘이거나 줄임 */
 function heroCp(G,w){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
   const pa=w.geometry.parameters;let hb=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);hb=Math.max(hb,(1-v.y)/2)}
   window.__heroHB=hb;const fb=HERO_FB||hb,sx=G.scale.x,pxf=1457*W/1765,kv=Math.min(1,(1-hb)*H/((1-fb)*pxf)),y0=Math.max(hb,1-(1-fb)*pxf*kv/H),my=fy=>y0+(fy-fb)*pxf*kv/H;/* 공간이 남으면 시안처럼 화면 아래쪽에 붙임 *//* 모양 비율은 유지, 제목 아래 공간이 모자랄 때만 세로로 줄임 */
@@ -691,13 +692,13 @@ const F=(t,g,x,y,z,s,a,b,c)=>['flake',[t,g],x,y,z,s,a,b,c],BL=(t,x,y,z,s)=>['blu
 addScene(0,{word:['LISTEN,','RESEARCH,','ANSWER.'],ww:10.5,wy:.2,wx:-.4,
   props:[F('dendrite',1,6.6,1.6,.6,1.25,15,-30,8),F('needle',0,-5.4,2.4,-.4,1.35,-20,25,0),F('broad',0,-6.1,-2.3,1.2,.85,25,15,-10),F('plate',0,2.2,-3.3,.4,.62,-15,-20,20),F('star',0,6.1,-.4,-1,.55,10,40,0),
     BL('fern',-6.4,.3,-7,1.4),BL('dendrite',6.4,3.2,-8,1.6),BL('star',2.6,-3.6,-6,1)],
-  rib:{tw:{amp:7,ph:2.2,sign:1,k:.3,flips:HERO_FLIP.map(at=>({at,w:.75}))}},heroRib:true});
+  rib:{tw:{amp:7,ph:2.2,sign:1,k:.3,flips:HERO_FLIP.map(at=>({at,w:2}))/* 꼬임 구간: 꼬임 지점 양쪽으로 리본 폭의 5배씩 천천히 돌아감 */}},heroRib:true});
 await nf();addScene(1,{word:['NONI ENERGY'],ww:14,prod:'noni',ph:3.9,
   props:[F('fern',0,-5.3,1.1,-.4,1.15,10,30,0),F('dendrite',1,6.3,3.95,-.8,.72,-15,-25,10),F('needle',0,-4.6,-2.1,1.4,.7,20,-20,0),F('star',0,5.6,-.2,.2,.55,0,35,0),BL('plate',-2.6,3.4,-7,1.2),BL('fern',6.6,-3,-8,1.6)],
   rib:{mirror:true,cp:prodRib({prof:PROF.noni,wrap:{y0:.2,y1:1.95,turns:-2,tilt:.15,gap:.55,grow:.32},entry:[[-10.5,.4,-.4],[-6,-1.3,-.8],2.6],out:{F:[12.8,1.9,1.1],ang:11,l1:3,l2:4.5}}),tw:{amp:5.5,ph:.6,sign:-1}}});
 await nf();addScene(2,{word:['JIWOOGAE'],ww:13,prod:'pad',ph:3.3,pz:-1.0,
   props:[F('broad',0,-5.9,1.9,-.6,.95,-10,25,0),F('star',1,5.9,2.1,-.6,.85,15,-30,0),F('dendrite',0,-4.4,-2.1,.6,.7,20,20,10),BL('needle',3,3.6,-7,1.3),BL('dendrite',-3.5,-3.4,-6.5,1.1)],
-  rib:{cp:prodRib({prof:PROF.pad,cz:-1.0,wrap:{y0:.5,y1:1.5,turns:-1,tilt:.15,gap:.5,grow:.3},entry:[[-10.5,-.6,-.6],[-6.5,-1.6,-1.6],2.8],...(MOB?{out:{F:[12.8,1.6,1.1],ang:10,l1:3,l2:4.5}}:{wave:{A:[3.5,-.4,-.9],l1:2.0,d2:[-1.6,-.05,-1.1],len:2.7,amp:.42,cyc:1.25,z1:.7}})}),tw:{amp:8,ph:1.3,sign:1},sway:!MOB}});// 모바일: 화면 끝에서 꺾여 보이는 물결 대신 완만하게 빠져나감
+  rib:{cp:prodRib({prof:PROF.pad,cz:-1.0,wrap:{y0:.5,y1:1.5,turns:-1,tilt:.15,gap:.5,grow:.3},entry:[[-10.5,-.6,-.6],[-6.5,-1.6,-1.6],2.8],...(MOB?{out:{F:[12.8,1.6,1.1],ang:10,l1:3,l2:4.5}}:{out:{F:[12.8,-2.3,1.0],ang:-12,l1:3,l2:4.5}})}),tw:{amp:8,ph:1.3,sign:1}}});/* PC: 물결 대신 오른쪽 아래로 완만하게 빠져나감(제품 설명 글자보다 위) */// 모바일: 화면 끝에서 꺾여 보이는 물결 대신 완만하게 빠져나감
 await nf();addScene(3,{word:['BRIGHTENING'],ww:14.5,prod:'txa',ph:3.9,
   props:[F('needle',1,-5.6,1.9,-.3,1,-15,30,0),F('plate',0,5.9,1.7,-.8,.75,10,-25,0),F('fern',0,-5.2,-2.0,1,.75,20,15,-10),BL('star',-1.8,3.5,-7,1.1),BL('broad',6.6,-3.2,-8,1.5)],
   rib:{mirror:true,cp:prodRib({prof:PROF.txa,wrap:{y0:.3,y1:1.62,turns:-2,tilt:.15,gap:.55,grow:.32},entry:[[-10.5,1.9,-.4],[-6,-1.4,-.8],2.6],out:{F:[12.8,2.1,1.1],ang:13,l1:3,l2:4.5,roll:180}}),tw:{amp:6,ph:3.1,sign:-1}}});
@@ -803,7 +804,7 @@ let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDel
 }if(it.turn)it.o.rotation.y+=(mx*.6-it.o.rotation.y)*Math.min(1,dt*4)/* 제품: 마우스 위치로만 회전 */}
     let q;if(g.hero){const p=Math.max(THREE.MathUtils.clamp((T-.8)/2.8,0,1),THREE.MathUtils.clamp(d/.3,0,1));/* 모바일: 첫 화면에서 바로 그려짐 */q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
     else{const r0=.42*dE,r1=-.03,p=THREE.MathUtils.clamp((d-r0)/(r1-r0),0,1);q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
-    g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show}
+    g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show;g.idle=(g.idle||0)+((g.show>.995?1:0)-(g.idle||0))*Math.min(1,dt*.8);g.rib.material.userData.u.uIdle.value=g.idle}
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
   for(const f of low.flakes){f.o.visible=lowOn;if(!lowOn)continue;f.o.position.y=f.base+Math.sin(T*.7+f.base)*.1;if(f.dof){if(!f.o.userData.dipy)f.o.rotation.z+=dt*.05*f.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((f.base*7.3%1+1)%1))+f.sd*2+f.base);f.o.material.opacity=.5+.5*pp;f.o.material.color.setScalar(.85+.4*pp)}else f.o.rotation.y=f.ry0+hangAng(f.hg,T)}
   renderer.render(scene,camera);if(alive)requestAnimationFrame(frame)}
