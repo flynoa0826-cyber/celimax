@@ -88,7 +88,7 @@ header.solid{background:rgba(202,214,236,.72);backdrop-filter:blur(16px);-webkit
 .logo{font:400 22px/1 Unbounded,sans-serif;letter-spacing:-.02em}
 nav{display:flex;gap:40px;font-size:15px;font-weight:500;letter-spacing:-.01em}
 .pill{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 24px;border-radius:999px;background:#141218;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.01em;transition:background .2s}
-.pill:hover{background:var(--pink)}
+@media (hover:hover){.pill:hover{background:var(--pink)}}/* 터치 기기에서 누른 뒤 분홍색이 남지 않게 */
 .pill svg{width:18px;height:18px;fill:currentColor}
 </style>
 <header>
@@ -256,29 +256,34 @@ const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,/* PC: 장면 간격 = 16:9
 camera.position.set(0,0,CAMZ);
 const visH=()=>2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*CAMZ;
 
+/* 캔버스 흐림: iOS 사파리 등 ctx.filter를 지원하지 않는 브라우저는 작게 그렸다가 키워서 흐림 효과를 냄 */
+const CF=!/[?&]nf/.test(location.search)&&(()=>{const x=document.createElement('canvas').getContext('2d');x.filter='blur(2px)';return x.filter==='blur(2px)'})();
+function soft(x,W,H,b,draw){if(CF){x.save();x.filter=`blur(${b}px)`;draw(x);x.restore();return}
+  const k=Math.max(1,b/2),w=Math.max(2,Math.round(W/k)),h=Math.max(2,Math.round(H/k)),c=document.createElement('canvas');c.width=w;c.height=h;const y=c.getContext('2d');y.scale(w/W,h/H);draw(y);
+  let src=c;while(src.width*3<W){const m=document.createElement('canvas');m.width=Math.min(W,src.width*3);m.height=Math.min(H,src.height*3);const z=m.getContext('2d');z.imageSmoothingQuality='high';z.drawImage(src,0,0,m.width,m.height);src=m}
+  x.save();x.imageSmoothingQuality='high';x.drawImage(src,0,0,W,H);x.restore()}
 /* ---------- 배경: #CAD6EC + 분홍 빛번짐 (Noomo background_min 방식) ---------- */
 const half=c=>{if(!MOB)return c;const d=document.createElement('canvas');d.width=c.width>>1;d.height=c.height>>1;d.getContext('2d').drawImage(c,0,0,d.width,d.height);return d};/* 모바일: 배경·반사맵 해상도 절반 */
 function bgTex(){const c=document.createElement('canvas');c.width=2048;c.height=1280;const x=c.getContext('2d');
   x.fillStyle='#cad6ec';x.fillRect(0,0,2048,1280);
   const g0=x.createLinearGradient(0,0,2048,1280);g0.addColorStop(0,'rgba(236,240,250,.55)');g0.addColorStop(.5,'rgba(236,240,250,0)');x.fillStyle=g0;x.fillRect(0,0,2048,1280);
-  x.filter='blur(90px)';
-  [[1420,430,520,120,'rgba(246,206,224,.85)'],[300,1030,300,90,'rgba(246,200,222,.75)'],[1700,1050,260,80,'rgba(240,214,230,.5)']].forEach(([cx,cy,rx,ry,col])=>{x.fillStyle=col;x.beginPath();x.ellipse(cx,cy,rx,ry,-.18,0,Math.PI*2);x.fill()});
+  soft(x,2048,1280,90,y=>[[1420,430,520,120,'rgba(246,206,224,.85)'],[300,1030,300,90,'rgba(246,200,222,.75)'],[1700,1050,260,80,'rgba(240,214,230,.5)']].forEach(([cx,cy,rx,ry,col])=>{y.fillStyle=col;y.beginPath();y.ellipse(cx,cy,rx,ry,-.18,0,Math.PI*2);y.fill()}));
   const t=new THREE.CanvasTexture(half(c));t.colorSpace=THREE.SRGBColorSpace;return t}
 scene.background=bgTex();
 
 /* ---------- 환경맵 2종 (조명 없이 반사만) ---------- */
 function studioEnv(){const W=2048,H=1024,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.fillStyle='#0e0e10';x.fillRect(0,0,W,H);
-  x.filter='blur(6px)';x.strokeStyle='rgba(255,255,255,.22)';x.lineWidth=10;
-  for(let i=0;i<6;i++){x.beginPath();x.ellipse(W/2,H*0.08,W*0.5,120+i*34,0,0,Math.PI*2);x.stroke()}
-  for(let i=0;i<6;i++){x.beginPath();x.ellipse(W/2,H*0.92,W*0.5,120+i*34,0,0,Math.PI*2);x.stroke()}
-  const box=(cx,w,h,a,b)=>{x.filter=`blur(${b}px)`;x.fillStyle=`rgba(255,255,255,${a})`;const r=60;x.beginPath();x.roundRect(cx-w/2,H/2-h/2,w,h,r);x.fill()};
+  soft(x,W,H,6,y=>{y.strokeStyle='rgba(255,255,255,.22)';y.lineWidth=10;
+  for(let i=0;i<6;i++){y.beginPath();y.ellipse(W/2,H*0.08,W*0.5,120+i*34,0,0,Math.PI*2);y.stroke()}
+  for(let i=0;i<6;i++){y.beginPath();y.ellipse(W/2,H*0.92,W*0.5,120+i*34,0,0,Math.PI*2);y.stroke()}});
+  const box=(cx,w,h,a,b)=>soft(x,W,H,b,y=>{y.fillStyle=`rgba(255,255,255,${a})`;y.beginPath();y.roundRect(cx-w/2,H/2-h/2,w,h,60);y.fill()});
   box(W*0.22,330,360,1,14);box(W*0.22,200,220,1,4);box(W*0.72,300,330,.85,16);box(W*0.47,280,300,.18,30);box(W*0.97,260,300,.2,30);
   const t=new THREE.CanvasTexture(half(c));t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t}
 function skyEnv(){const W=1024,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3d6fc4');g.addColorStop(.46,'#9cc0ea');g.addColorStop(.5,'#c8c2ad');g.addColorStop(.56,'#7a6c4e');g.addColorStop(1,'#4d4430');
-  x.fillStyle=g;x.fillRect(0,0,W,H);x.filter='blur(14px)';x.fillStyle='rgba(255,255,255,.95)';
-  [[160,170,120,46],[420,140,170,60],[700,180,140,50],[900,120,90,36],[560,210,200,40]].forEach(([a,b,cw,ch])=>{x.beginPath();x.ellipse(a,b,cw,ch,0,0,Math.PI*2);x.fill()});
+  x.fillStyle=g;x.fillRect(0,0,W,H);soft(x,W,H,14,y=>{y.fillStyle='rgba(255,255,255,.95)';
+  [[160,170,120,46],[420,140,170,60],[700,180,140,50],[900,120,90,36],[560,210,200,40]].forEach(([a,b,cw,ch])=>{y.beginPath();y.ellipse(a,b,cw,ch,0,0,Math.PI*2);y.fill()})});
   const t=new THREE.CanvasTexture(half(c));t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t}
 const envStudio=studioEnv(), envSky=skyEnv();
 /* Noomo 코드의 유리 재질 수치 그대로 */
@@ -369,7 +374,7 @@ function wordMesh(lines,width,font='300 360px Unbounded'){const c=document.creat
 /* ---------- 제품 3D (Blender 모델 GLB + 라벨 PNG, 재질은 Blender 값 기준) ---------- */
 function productEnv(){const W=2048,H=1024,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#c9ccd6');g.addColorStop(.5,'#8d909c');g.addColorStop(1,'#3a3b42');x.fillStyle=g;x.fillRect(0,0,W,H);
-  const box=(cx,cy,w,h,a,b)=>{x.filter=`blur(${b}px)`;x.fillStyle=`rgba(255,255,255,${a})`;x.beginPath();x.roundRect(cx-w/2,cy-h/2,w,h,50);x.fill()};
+  const box=(cx,cy,w,h,a,b)=>soft(x,c.width,c.height,b,y=>{y.fillStyle=`rgba(255,255,255,${a})`;y.beginPath();y.roundRect(cx-w/2,cy-h/2,w,h,50);y.fill()});
   box(W*.25,H*.42,300,420,1,10);box(W*.75,H*.42,300,420,.9,10);box(W*.5,H*.12,900,140,.8,30);box(W*.02,H*.45,160,380,.7,14);box(W*.98,H*.45,160,380,.7,14);
   x.filter='none';const t=new THREE.CanvasTexture(half(c));t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t}
 const envProd=productEnv();
@@ -463,7 +468,7 @@ function dofDipy(bl){const kind=CRY[dipyN++%CRY.length],key='d'+kind+'_'+bl,m=ne
     if(kind.startsWith('star')){const P=[];for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,rr=i%2?.42:1.02;P.push([rr*Math.cos(a),rr*Math.sin(a)])}poly(P);P.forEach(q=>line([0,0],q))}
     else if(kind==='cmpd'){const P=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;P.push([.92*Math.cos(a),.04+.14*Math.sin(a)])}poly([[0,.78],[.92,.04],[0,-.62],[-.92,.04]]);[[.92,.04],[.46,.1],[-.46,.1],[-.92,.04],[.65,0],[-.65,0]].forEach(q=>{line([0,.78],q);line([0,-.62],q)})}
     else{const t=kind.startsWith('gyro')?.95:1.05,b=kind.startsWith('gyro')?.95:.9,w=kind.startsWith('gyro')?.56:.66;poly([[0,t],[w,.12],[w*.9,-.12],[0,-b],[-w*.9,-.12],[-w,.12]]);[[w,.12],[.2,.18],[-w,.12],[w*.9,-.12],[-w*.9,-.12]].forEach(q=>{line([0,t],q);line([0,-b],q)})}
-    const c2=document.createElement('canvas');c2.width=c2.height=S;const y=c2.getContext('2d');y.filter=`blur(${bl*.8}px)`;y.drawImage(c,0,0);y.filter=`blur(${bl*2}px)`;y.globalAlpha=.5;y.globalCompositeOperation='lighter';y.drawImage(c,0,0);
+    const c2=document.createElement('canvas');c2.width=c2.height=S;const y=c2.getContext('2d');soft(y,S,S,bl*.8,z=>z.drawImage(c,0,0));y.globalAlpha=.5;y.globalCompositeOperation='lighter';soft(y,S,S,bl*2,z=>z.drawImage(c,0,0));
     const t=new THREE.CanvasTexture(c2);t.colorSpace=THREE.SRGBColorSpace;return t});
   DT[key].then(t=>{m.map=t;m.needsUpdate=true});const o=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),m);o.renderOrder=1;o.userData.R=.9;o.userData.dipy=true;return o}
 function flake([type]){if(MOB)return dipy(type);const k=FTYPE[type]||'s1',g=new THREE.Group();
@@ -474,7 +479,7 @@ const BT={};
 function blurFlake([type]){const k=FTYPE[type]||'s1',m=new THREE.MeshBasicMaterial({transparent:true,opacity:.55,depthWrite:false});
   if(!BT[k])BT[k]=imgLoad(k).then(im=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.drawImage(im,0,0,256,256);
     const d=x.getImageData(0,0,256,256);for(let i=0;i<d.data.length;i+=4){const v=d.data[i]>0;d.data[i]=244;d.data[i+1]=248;d.data[i+2]=255;d.data[i+3]=v?255:0}x.putImageData(d,0,0);
-    const c2=document.createElement('canvas');c2.width=c2.height=256;const y=c2.getContext('2d');y.filter='blur(6px)';y.drawImage(c,0,0);
+    const c2=document.createElement('canvas');c2.width=c2.height=256;const y=c2.getContext('2d');soft(y,256,256,6,z=>z.drawImage(c,0,0));
     const t=new THREE.CanvasTexture(c2);t.colorSpace=THREE.SRGBColorSpace;return t});
   BT[k].then(t=>{m.map=t;m.needsUpdate=true});const o=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2),m);o.userData.R=1.0;return o}
 // 초점이 맞지 않은 작은 결정(피사계 심도): 색감은 남기고 흐리게
@@ -483,7 +488,7 @@ function dofFlake([type,bl]){if(MOB)return dofDipy(bl);const k=FTYPE[type]||'s1'
   if(!DT[key])DT[key]=imgLoad(k).then(im=>{const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.drawImage(im,0,0,S,S);
     const d=x.getImageData(0,0,S,S);for(let j=0;j<S;j++)for(let i=0;i<S;i++){const q=(j*S+i)*4,v=d.data[q]/255;if(!v){d.data[q+3]=0;continue}const t=(i+j)/(2*S),r=.5+.5*Math.cos(6.283*(t+0)),g=.5+.5*Math.cos(6.283*(t+.33)),b=.5+.5*Math.cos(6.283*(t+.67));
       d.data[q]=200+55*r;d.data[q+1]=205+50*g;d.data[q+2]=235+20*b;d.data[q+3]=255}x.putImageData(d,0,0);
-    const c2=document.createElement('canvas');c2.width=c2.height=S;const y=c2.getContext('2d');y.filter=`blur(${bl}px)`;y.drawImage(c,0,0);y.filter=`blur(${bl*2.2}px)`;y.globalAlpha=.55;y.globalCompositeOperation='lighter';y.drawImage(c,0,0);
+    const c2=document.createElement('canvas');c2.width=c2.height=S;const y=c2.getContext('2d');soft(y,S,S,bl,z=>z.drawImage(c,0,0));y.globalAlpha=.55;y.globalCompositeOperation='lighter';soft(y,S,S,bl*2.2,z=>z.drawImage(c,0,0));
     const t=new THREE.CanvasTexture(c2);t.colorSpace=THREE.SRGBColorSpace;return t});
   DT[key].then(t=>{m.map=t;m.needsUpdate=true});const o=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),m);o.renderOrder=1;o.userData.R=.9;return o}
 // 줄에 매달린 것처럼: 한쪽으로 0.5~1.8바퀴 돌았다가 반대로(같은 방향 2바퀴 미만), 최고 속도 약 40°/초
@@ -734,7 +739,7 @@ await nf();addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
   rib:{cp:prodRib({prof:PROF.tube,wrap:{y0:.55,y1:2.35,turns:-2.125,tilt:.1,gap:.16},entry:[[-10.8,-1.55,-.2],[-6,-1.6,-.5],2.2],out:{F:[12.8,.2,1.1],ang:2,l1:3.6,l2:5.5,mk:.85}}),tw:{amp:9,ph:4.4,sign:1}}});
 
 /* ---------- 스크롤(부드럽게) · 리사이즈 · 루프 ---------- */
-let target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
+let RHcur=0,target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
 let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();groups.forEach(g=>{g.y0=-SY(g.i)});SC=SCB();/* 16:9 디자인 상자 기준: 넓은 창은 높이에, 좁은 창은 폭에 맞춰 같은 비율로 *//* 카메라는 가로 시야가 고정(가로가 더 긴 창) → 세로로 더 긴 창에서만 비율만큼 축소 */
   const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');const HbS=Math.min(h,w/1.78);sc.forEach((e,i)=>e.style.height=(i==sc.length-1?(MOB?h:(h+HbS)/2+.2*HbS):GAP(i+1)/visH()*h)+'px');/* 마지막 제품 뒤에도 같은 빈 공간 */
   if(MOB){document.querySelectorAll('.view').forEach(v=>{v.style.height=h+'px';v.style.top=''});const vh=visH(),vw=vh*camera.aspect,ty=py=>(h/2-py)*vh/h;
@@ -808,8 +813,9 @@ function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH()
       if(o.visible)break}
       it.base=o.position.y;it.gap=+gapAt(o.position.x,o.position.y).toFixed(2);if(mut&&o.visible){const f=pf(o.position.z);placed.push([o.position.x*f,(o.position.y+(g.liftY||0))*f,sc*f])}}}}
 let lastW=innerWidth,lastH=innerHeight,rzT=0;const quick=()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
-on('resize',()=>{if((innerWidth<=768)!==MOB){quick();return}/* PC↔모바일 전환은 바깥에서 장면을 새로 만듦 */if(MOB&&innerWidth===lastW&&innerHeight===lastH)return;
-  quick();/* 모바일도 주소창이 접히고 펴지면 화면 비율을 바로 맞추고, 장면 위치를 다시 계산(글자와 3D가 어긋나지 않게) *//* 크기를 바꾸는 동안은 화면 비율만 바로 맞춤 */clearTimeout(rzT);rzT=setTimeout(()=>{lastW=innerWidth;lastH=innerHeight;const sc=[...document.querySelectorAll('.scene')],y=scrollY;let si=0;sc.forEach((e,i)=>{if(e.offsetTop<=y)si=i});const fr=sc[si]?(y-sc[si].offsetTop)/Math.max(1,sc[si].offsetHeight):0;size(true);/* 크기가 바뀌어도 보던 장면의 같은 위치를 유지 */if(sc[si]){const ny=sc[si].offsetTop+fr*sc[si].offsetHeight;scrollTo(0,ny);target=cur=ny}},MOB?180:250)});on('scroll',()=>target=scrollY,{passive:true});
+on('resize',()=>{if((innerWidth<=768)!==MOB){quick();return}/* PC↔모바일 전환은 바깥에서 장면을 새로 만듦 */if(MOB&&innerWidth===lastW){/* 모바일 주소창이 접히고 펴질 때: 장면은 그대로 두고(튀지 않게), 3D 화면만 아래로 이어 그려 글자와 맞춤 */
+    const RH=Math.max(lastH,innerHeight);if(RH!==RHcur){RHcur=RH;renderer.setSize(innerWidth,RH,false);canvas.style.height=RH+'px';camera.setViewOffset(innerWidth,lastH,0,0,innerWidth,RH);camera.updateProjectionMatrix()}return}
+  if(!MOB)quick();/* 크기를 바꾸는 동안은 화면 비율만 바로 맞춤 */clearTimeout(rzT);rzT=setTimeout(()=>{lastW=innerWidth;lastH=innerHeight;if(RHcur){RHcur=0;camera.clearViewOffset();canvas.style.height='';quick()}const sc=[...document.querySelectorAll('.scene')],y=scrollY;let si=0;sc.forEach((e,i)=>{if(e.offsetTop<=y)si=i});const fr=sc[si]?(y-sc[si].offsetTop)/Math.max(1,sc[si].offsetHeight):0;size(true);/* 크기가 바뀌어도 보던 장면의 같은 위치를 유지 */if(sc[si]){const ny=sc[si].offsetTop+fr*sc[si].offsetHeight;scrollTo(0,ny);target=cur=ny}},MOB?180:250)});on('scroll',()=>target=scrollY,{passive:true});
 let mxT=0,tx0=null,ty0=0;
 if(MOB){// 모바일: 손가락으로 좌우로 끌면 제품이 돌고, 놓으면 제자리로
   on('touchstart',e=>{const t=e.touches[0];tx0=t.clientX;ty0=t.clientY},{passive:true});
@@ -819,7 +825,7 @@ else{on('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5
 /* ---------- 트리 리본: 마우스 반응 + 아래 끝을 잡고 당기기 ---------- */
 const cp={x:-1e4,y:-1e4,drag:null};let curNow='';
 const setCur=w=>{if(w!==curNow){curNow=w;document.documentElement.style.cursor=w}};
-function coilScr(g){const f=v=>{const p=g.G.localToWorld(v.clone()).project(camera);return [(p.x+1)/2*innerWidth,(1-p.y)/2*innerHeight]};const t=f(g.cT),b=f(g.cB),e=f(g.cB.clone().setX(g.cB.x+g.cR));return {tx:t[0],ty:t[1],bx:b[0],by:b[1],r:Math.abs(e[0]-b[0]),ppw:(b[1]-t[1])/Math.max(1e-3,g.cT.y-g.cB.y)}}
+function coilScr(g){const f=v=>{const p=g.G.localToWorld(v.clone()).project(camera);return [(p.x+1)/2*innerWidth,(1-p.y)/2*(RHcur||innerHeight)]};const t=f(g.cT),b=f(g.cB),e=f(g.cB.clone().setX(g.cB.x+g.cR));return {tx:t[0],ty:t[1],bx:b[0],by:b[1],r:Math.abs(e[0]-b[0]),ppw:(b[1]-t[1])/Math.max(1e-3,g.cT.y-g.cB.y)}}
 function coilHitAt(g,x,y){if(!g||!g.cT||!g.cs||!g.cs.live)return false;const s=coilScr(g),h=s.by-s.ty;return Math.abs(x-s.bx)<s.r*1.35+10&&y>s.by-h*.38&&y<s.by+Math.max(18,s.r*.25)}
 function coilStep(g,u,te,dt){const c=g.cs;if(!c)return;
   if(te<2.2){c.st=te<0?.035:1-.965*Math.exp(-2.6*te)*Math.cos(Math.PI*2*1.15*te);c.v=0;c.live=false}/* 말린 롤 → 떨어지며 풀림 → 통통 튕김 */
@@ -841,9 +847,9 @@ on('touchmove',e=>{if(!cp.drag)return;const t=e.touches[0];cp.x=t.clientX;cp.y=t
 on('touchend',cpUp);on('touchcancel',cpUp);
 const clock=new THREE.Clock();const ease=t=>t*t*((1.7+1)*t-1.7);
 let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;ribT.value=T;
-  if(MOB&&T>3){fAcc+=dt;fN++;if(fN>=60){const avg=fAcc/fN;fAcc=0;fN=0;if(avg>.024&&DPR>1){DPR=Math.max(1,DPR-.25);renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight,false)}}}/* 모바일: 프레임이 느리면 해상도를 단계적으로 낮춤 */if(MOB)mx+=(mxT-mx)*Math.min(1,dt*(tx0==null?2.5:10));
+  if(MOB&&T>3){fAcc+=dt;fN++;if(fN>=60){const avg=fAcc/fN;fAcc=0;fN=0;if(avg>.024&&DPR>1){DPR=Math.max(1,DPR-.25);renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,RHcur||innerHeight,false)}}}/* 모바일: 프레임이 느리면 해상도를 단계적으로 낮춤 */if(MOB)mx+=(mxT-mx)*Math.min(1,dt*(tx0==null?2.5:10));
   cur+=(target-cur)*Math.min(1,dt*7);hdr.classList.toggle('solid',MOB||cur>8);wrap.style.transform=`translate3d(0,${-cur}px,0)`;
-  const camY=-cur*visH()/innerHeight;camera.position.y=camY;
+  const camY=-cur*visH()/(MOB?lastH:innerHeight);/* 모바일: 주소창 높이 변화와 상관없이 처음 배치한 높이 기준 */camera.position.y=camY;
   for(const g of groups){const sp=GAP(g.i+1),d=(camY-g.y0)/-sp; // 0=정면, +면 지나감
     if(MOB){const on=d>-1.15&&d<1.15;g.G.visible=on;if(!on)continue}/* 모바일: 화면 밖 장면은 그리지 않음 */
     const dE=-visH()/sp,out=ease(THREE.MathUtils.clamp((d-.36)/.64,0,1)),inn=1-THREE.MathUtils.smoothstep(d,dE,-.1);
