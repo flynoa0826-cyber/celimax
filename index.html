@@ -782,7 +782,7 @@ let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDel
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
   for(const f of low.flakes){f.o.visible=lowOn;if(!lowOn)continue;f.o.position.y=f.base+Math.sin(T*.7+f.base)*.1;if(f.dof){if(!f.o.userData.dipy)f.o.rotation.z+=dt*.05*f.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((f.base*7.3%1+1)%1))+f.sd*2+f.base);f.o.material.opacity=.5+.5*pp;f.o.material.color.setScalar(.85+.4*pp)}else f.o.rotation.y=f.ry0+hangAng(f.hg,T)}
   renderer.render(scene,camera);if(alive)requestAnimationFrame(frame)}
-window.__LD&&__LD.seal();const placing=size(sw?'sw':false);frame();
+window.__LD&&__LD.seal();const placing=size(sw?'sw':false);if(!sw)frame();
 window.__celi={renderer,scene,camera,groups,low,screen(k){// 화면 기준 검사: 현재 카메라로 리본 중심선을 투영 → 12px당 꺾임 최대값, 의도하지 않은 근접(교차 제외)
   const g=groups[k],p=g.rib.geometry.attributes.position,n=p.count/2,W=innerWidth,H=innerHeight;scene.updateMatrixWorld(true);const M=g.rib.matrixWorld,P=[];
   for(let i=0;i<n;i++){const v=new THREE.Vector3((p.getX(2*i)+p.getX(2*i+1))/2,(p.getY(2*i)+p.getY(2*i+1))/2,(p.getZ(2*i)+p.getZ(2*i+1))/2).applyMatrix4(M),w=new THREE.Vector3(p.getX(2*i),p.getY(2*i),p.getZ(2*i)).applyMatrix4(M).project(camera),u=v.clone().project(camera);
@@ -823,7 +823,10 @@ collide(){const out=[];for(const g of groups){if(!g.keep)continue;const {r,y0,y1
 
 window.__celiKill=()=>{alive=false;AC.abort();clearTimeout(rzT);plTok++;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}});renderer.dispose();renderer.forceContextLoss()};
 /* 제품 모델이 모두 들어오면 끝남(PC↔모바일 전환 때 새 장면으로 바꾸는 시점) */
-await placing;return new Promise(res=>{const chk=()=>{if(!alive)return res();if(groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))requestAnimationFrame(()=>res());else setTimeout(chk,50)};chk()})}
+const loaded=()=>new Promise(res=>{const chk=()=>{if(!alive||groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))res();else setTimeout(chk,50)};chk()});
+await loaded();await placing;
+if(sw&&alive){/* 전환: 셰이더를 미리 나눠 컴파일한 뒤 그리기 시작해, 그동안 이전 장면이 멈추지 않게 */try{if(renderer.compileAsync)await renderer.compileAsync(scene,camera)}catch(e){}frame()}
+await nf();await nf()}
 boot();
 /* PC↔모바일 경계(768px)를 넘으면 새로고침 없이 3D 장면만 새로 만들고, 다 그려지면 바꿔 끼움 */
 let bpMob=innerWidth<=768,bpT=0,busy=false;
