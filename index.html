@@ -251,7 +251,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
 camera.setFocalLength(60); // Noomo와 동일
-const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14;
+const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>i<=1?SPACING:(SPACING+visH())/2,SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 인트로→첫 제품은 그대로, 제품과 제품 사이는 장면 사이 빈 공간(간격−한 화면 높이)을 절반으로 */
 camera.position.set(0,0,CAMZ);
 const visH=()=>2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*CAMZ;
 
@@ -329,6 +329,15 @@ function reliefGeo(R,rin,H,dir,foot,seed){// 윗면/아랫면: 삼각 폴리곤�
   for(let m=0;m<M;m++){const A=rings[m],B=rings[m+1];for(let k=0;k<N;k++){const a0=A[k],a1=A[(k+1)%N],b0=B[k],b1=B[(k+1)%N];if(m%2===0){tri(a0,b0,a1);tri(a1,b0,b1)}else{tri(a0,b0,b1);tri(a0,b1,a1)}}}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   const uv=new Float32Array(pos.length/3*2);for(let q=0;q<pos.length/3;q++){uv[q*2]=pos[q*3]/(MOB?4.8:2.4);uv[q*2+1]=pos[q*3+2]/(MOB?4.8:2.4)}geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeVertexNormals();return geo}
+function sideReliefGeo(R,y0,y1,seed){// 옆면: 금장식 사이 구간만 삼각 폴리곤으로 나눠 바깥으로 실제로 튀어나오게(금장식과 맞닿는 위아래 줄은 반지름 R 그대로)
+  let sd=seed;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647,M=MOB?3:4,N=MOB?40:96,rows=[];
+  for(let m=0;m<=M;m++){const t=m/M,edge=m===0||m===M,row=[];for(let k=0;k<N;k++){const a=(k+(m%2)*.5+(edge?0:(rnd()-.5)*.55))/N*Math.PI*2,y=y0+(y1-y0)*(edge?t:t+(rnd()-.5)*.5/M),h=edge?0:(.018+Math.pow(rnd(),1.5)*.1)*Math.sin(Math.PI*t);
+      row.push(V3((R+h)*Math.cos(a),y,(R+h)*Math.sin(a)))}rows.push(row)}
+  const pos=[],tri=(a,b,c)=>pos.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);
+  for(let m=0;m<M;m++){const A=rows[m],B=rows[m+1];for(let k=0;k<N;k++){const a0=A[k],a1=A[(k+1)%N],b0=B[k],b1=B[(k+1)%N];if(m%2===0){tri(a0,b0,a1);tri(a1,b0,b1)}else{tri(a0,b0,b1);tri(a0,b1,a1)}}}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  const uv=new Float32Array(pos.length/3*2),u0=MOB?4.8:2.4;for(let q=0;q<pos.length/3;q++){const x=pos[q*3],y=pos[q*3+1],z=pos[q*3+2];uv[q*2]=Math.atan2(z,x)*R/u0;uv[q*2+1]=y/u0}
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeVertexNormals();return geo}
 function discPlat(R,foot){// 원래 받침대(원통 + 수평 골드 테두리 + 다이아몬드 무늬 옆면) + 윗면·아랫면에 실제로 튀어나온 폴리곤 결정
   const H=.6,c=.085,g=new THREE.Group(),L=(pts)=>new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(x,y)),MOB?64:128);
   if(!_fct){_fct=facetTex();discFace.normalMap=_fct.tN;discFace.map=_fct.tC;discFace.envMap=envDia;discFace.needsUpdate=true;
@@ -341,7 +350,7 @@ function discPlat(R,foot){// 원래 받침대(원통 + 수평 골드 테두리 +
   const ctr=new THREE.Mesh(new THREE.CircleGeometry(rin,MOB?40:96),reliefM);ctr.rotation.x=-Math.PI/2;ctr.position.y=H;const ctrB=ctr.clone();ctrB.rotation.x=Math.PI/2;ctrB.position.y=0;
   const top=new THREE.Mesh(reliefGeo(R-c,rin,H,1,foot,sd),reliefM),bot=new THREE.Mesh(reliefGeo(R-c,rin*.6,0,-1,null,sd+77),reliefM);
   const cB=new THREE.Mesh(new THREE.CircleGeometry(rin*.6,MOB?40:96),reliefM);cB.rotation.x=Math.PI/2;g.add(ctr,cB);
-  const side=new THREE.Mesh(new THREE.CylinderGeometry(R,R,H-2*c,MOB?64:128,1,true),discSide);side.position.y=H/2;
+  const side=new THREE.Mesh(sideReliefGeo(R,c,H-c,sd+191),reliefM);
   g.add(bot,side,top,gb,gt);g.userData.H=H;g.userData.R=R;return g}
 const PROF={noni:y=>[.72,.72],txa:y=>[.72,.72],pad:y=>[1.6,1.6],tube:y=>{const t=THREE.MathUtils.clamp((y-.3)/3.9,0,1);return [.5+.28*t,Math.max(.36,.53-.4*t)]}};
 const discCrys=new THREE.MeshPhysicalMaterial({color:'#eaf2ff',roughness:.04,metalness:0,transparent:true,opacity:.42,depthWrite:false,envMap:envStudio,envMapIntensity:1.6,clearcoat:1,clearcoatRoughness:.03,iridescence:.6,iridescenceIOR:1.6,side:THREE.DoubleSide});
@@ -539,18 +548,21 @@ function profR(prof,yl){return prof?prof(yl):[1,1]}
 function wrapPts(o){// o:{prof, y0,y1 (local heights above base), base, phi0, turns, tilt, gap, n}
   const pts=[],N=Math.ceil(Math.abs(o.turns)*90);
   for(let i=0;i<=N;i++){const k=i/N,ph=(o.phi0+k*o.turns*360)*D2R,yl=o.y0+(o.y1-o.y0)*k,[rx,rz]=profR(o.prof,yl);
-    const gg=o.gap+(o.grow??.06)*k*Math.abs(o.turns);pts.push({p:V3((rx+gg)*Math.sin(ph),o.base+yl-o.tilt*Math.cos(ph),(o.cz||0)+(rz+gg)*Math.cos(ph)),m:1})}
+    const fa=(o.flare??24)*D2R*THREE.MathUtils.smoothstep(k,0,.1)*THREE.MathUtils.smoothstep(1-k,0,.1),gg=o.gap+(o.grow??.06)*k*Math.abs(o.turns)+HW*Math.sin(fa);/* 감는 리본의 윗변을 바깥으로 기울여 돌아가는 곳이 사선으로 보이게(아랫변이 제품에 닿지 않게 간격 보정) */
+    const on=V3(Math.sin(ph)/(rx+gg),0,Math.cos(ph)/(rz+gg)).normalize(),up=V3(0,Math.cos(fa),0).addScaledVector(on,Math.sin(fa));
+    pts.push({p:V3((rx+gg)*Math.sin(ph),o.base+yl-o.tilt*Math.cos(ph),(o.cz||0)+(rz+gg)*Math.cos(ph)),m:1,up})}
   return pts}
 function loopPts(c,r,a0,a1,z0,z1,m=0){const pts=[],N=Math.ceil(Math.abs(a1-a0)/8);for(let i=0;i<=N;i++){const k=i/N,a=(a0+(a1-a0)*k)*D2R;pts.push({p:V3(c[0]+r*Math.cos(a),c[1]+r*Math.sin(a),z0+(z1-z0)*THREE.MathUtils.smootherstep(k,0,1)),m})}return pts}
 function bez(P0,P1,P2,P3,m0,m1){const c=new THREE.CubicBezierCurve3(P0,P1,P2,P3),N=Math.max(4,Math.ceil(c.getLength()/.18)),pts=[];for(let i=0;i<=N;i++){const k=i/N;pts.push({p:c.getPoint(k),m:m0+(m1-m0)*THREE.MathUtils.smootherstep(k,0,1)})}return pts}
 function joinPts(...parts){const out=[];for(const P of parts)for(const q of P){if(out.length&&out[out.length-1].p.distanceTo(q.p)<.06)continue;out.push(q)}return out}
-function splineSamples(cp,tw){tw=tw||{amp:7,ph:0};const curve=new THREE.CatmullRomCurve3(cp.map(q=>q.p),false,'centripetal'),L=curve.getLength(),N=Math.ceil(L/.012),pts=curve.getSpacedPoints(N);
+function splineSamples(cp,tw){tw=tw||{amp:7,ph:0};const swk=tw.k??1,FL=tw.flips||[];const curve=new THREE.CatmullRomCurve3(cp.map(q=>q.p),false,'centripetal'),L=curve.getLength(),N=Math.ceil(L/.012),pts=curve.getSpacedPoints(N);
   const cum=[0];for(let i=1;i<cp.length;i++)cum.push(cum[i-1]+cp[i].p.distanceTo(cp[i-1].p));const tot=cum[cum.length-1];
   const P=[];let j=0;const Zv=V3(0,0,1),Yv=V3(0,1,0);
   for(let i=0;i<=N;i++){const u=i/N*tot;while(j<cp.length-2&&cum[j+1]<u)j++;const f=THREE.MathUtils.clamp((u-cum[j])/(cum[j+1]-cum[j]||1),0,1),m=cp[j].m+(cp[j+1].m-cp[j].m)*f,roll=((cp[j].roll||0)+((cp[j+1].roll||0)-(cp[j].roll||0))*f)*D2R;
     const T=pts[Math.min(i+1,N)].clone().sub(pts[Math.max(i-1,0)]).normalize();const nP=cp[j].n||Zv;let face=nP.clone().cross(T);if(face.length()<.2)face=Yv.clone();face.normalize();if(face.y<0)face.negate();
-    const sU=i/N*L,ang=(tw.sign||1)*Math.tanh(2.2*Math.sin(sU*.16+tw.ph*1.7))*(25+20*Math.sin(sU*.37+tw.ph))*D2R*(1-m);face.applyAxisAngle(T,ang+roll*(1-m));
-    const W=face.multiplyScalar(1-m).addScaledVector(Yv,m).normalize();P.push({c:pts[i],W,s:sU})}
+    let rl=roll;for(const q of FL)rl+=Math.PI*THREE.MathUtils.smootherstep(u,cum[q.at]-q.w,cum[q.at]+q.w);/* 지정 지점에서 진행 방향을 축으로 180도 뒤집힘 */
+    const sU=i/N*L,ang=swk*(tw.sign||1)*Math.tanh(2.2*Math.sin(sU*.16+tw.ph*1.7))*(25+20*Math.sin(sU*.37+tw.ph))*D2R*(1-m);face.applyAxisAngle(T,ang+rl*(1-m));
+    const up=(cp[j].up||Yv).clone().lerp(cp[j+1].up||Yv,f).normalize(),W=face.multiplyScalar(1-m).addScaledVector(up,m).normalize();P.push({c:pts[i],W,s:sU})}
   return P}
 /* 표본 → 3D 리본 메시 */
 function buildRibbon(P){// P: [{c:Vector3,W?:Vector3,s}]
@@ -601,7 +613,7 @@ function wrapSamples(cfg){const P=[],ds=.012;let s=0,last=null;const add=(c,W)=>
   const outC=new THREE.CubicBezierCurve3(hE,hE.clone().addScaledVector(tE,1.8),B.clone().add(new THREE.Vector3(-2,-.6,0)),B);
   const nO=Math.ceil(outC.getLength()/ds);for(let i=1;i<=nO;i++)add(outC.getPoint(i/nO),new THREE.Vector3(0,1,.3));
   return P}
-function mirrorCp(cp){return cp.map(q=>({...q,p:V3(-q.p.x,q.p.y,q.p.z),n:q.n?V3(-q.n.x,q.n.y,q.n.z):q.n,roll:q.roll?-q.roll:q.roll}))}
+function mirrorCp(cp){return cp.map(q=>({...q,p:V3(-q.p.x,q.p.y,q.p.z),n:q.n?V3(-q.n.x,q.n.y,q.n.z):q.n,roll:q.roll?-q.roll:q.roll,up:q.up?V3(-q.up.x,q.up.y,q.up.z):q.up}))}
 function ribbon(cfg,keep){const P=cfg.cp?splineSamples(cfg.mirror?mirrorCp(cfg.cp()):cfg.cp(),cfg.tw):cfg.wrap?wrapSamples(cfg.wrap):pathSamples(cfg,keep),{geo,len}=buildRibbon(P),m=ribbonMaterial();
   m.userData.u.uNotch.value=.32/len;m.userData.u.uSway.value=cfg.sway?1:0;const mesh=new THREE.Mesh(geo,m);mesh.frustumCulled=false;mesh.renderOrder=3;return mesh}
 
@@ -631,12 +643,24 @@ function prodRib(o){return ()=>{// o: prof, base, wrap{y0,y1,turns,tilt,gap}, en
   if(o.loop.tilt){const th=o.loop.tilt*D2R,nP=V3(-Math.sin(th),0,Math.cos(th));L=L.map(q=>{const dx=q.p.x-A.x;return {p:V3(A.x+dx*Math.cos(th),q.p.y,q.p.z+dx*Math.sin(th)),m:0,n:nP}})}
   const B=L[L.length-1].p,ex=bez(B,B.clone().add(rotT(V3(...o.exit[0]))),V3(...o.exit[1]),V3(...o.exit[2]),0,0);
   return joinPts(ent,W,toL,L,ex)}}
-const heroRib=()=>{const P=[],hs=MOB?.62:1,add=(x,y,z,roll=0)=>P.push({p:V3(x*hs,(y+2)*hs-2,z),m:0,roll});// 모바일: 화면 폭에 맞게 S자 전체를 고르게 축소
-  // 왼쪽에서 들어와 뒤집히며 오른쪽 → U턴해 왼쪽 → 다시 U턴해 오른쪽 프레임 밖으로 (S자, 교차 없음)
-  [[-11.5,-1.3,0.3,0],[-8,-1.9,0.4,0],[-5,-2.35,0.5,0],[-2.5,-2.3,0.6,0],[-1.3,-2.1,0.7,60],[0.2,-2.2,0.8,150],[1.1,-2.62,0.88,180],[1.65,-2.95,0.94,180],[1.86,-3.45,1,180],[1.65,-3.95,1.06,180],[1.1,-4.27,1.11,180],[0.3,-4.42,1.15,180],[-1.3,-4.6,1.2,180],[-2.6,-4.75,1.24,180],[-3.5,-4.84,1.26,180],[-4.18,-5.23,1.28,180],[-4.45,-5.95,1.3,180],[-4.18,-6.67,1.32,180],[-3.5,-7.06,1.34,180],[-2.2,-7.3,1.37,180],[0.6,-7.35,1.4,180],[4.0,-7.15,1.42,180],[8.2,-6.85,1.42,180],[12.8,-6.5,1.4,180]].forEach(a=>add(...a));return P};
+/* 인트로 리본: 시안(Frame 15) 화면 비율 기준 경로 [가로, 세로, 깊이]. 화면 크기가 바뀌면 다시 계산해 늘 같은 구도로 보이게 함 */
+const HERO_N=[[-0.1286,0.8662,0.30],[0.0187,0.8524,0.32],[0.1167,0.8579,0.35],[0.2227,0.8147,0.40],[0.3365,0.7488,0.45],[0.4153,0.7412,0.50],[0.5229,0.7563,0.55],[0.6363,0.7769,0.60],[0.7382,0.7893,0.65],[0.8176,0.7701,0.72],[0.8601,0.6946,0.80],[0.8346,0.6294,0.88],[0.7779,0.6122,0.95],[0.6986,0.6362,1.02],[0.6402,0.6884,1.10],[0.5909,0.7666,1.18],[0.5654,0.8387,1.22],[0.5671,0.9005,1.26],[0.5938,0.9417,1.30],[0.6759,0.9554,1.33],[0.8153,0.9636,1.36],[0.9479,0.9746,1.38],[1.0612,0.9897,1.40],[1.2028,1.0103,1.42]],
+  HERO_FB=.6233,HERO_FLIP=[4,8,20];/* HERO_FB: 시안 화면에서 제목 아래 끝의 세로 위치. 제목 아래 공간 비율에 맞춰 경로를 위아래로 늘이거나 줄임 */
+function heroCp(G,w){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
+  const pa=w.geometry.parameters;let hb=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);hb=Math.max(hb,(1-v.y)/2)}
+  window.__heroHB=hb;const fb=HERO_FB||hb,sx=G.scale.x,pxf=1457*W/1765,kv=Math.min(1,(1-hb)*H/((1-fb)*pxf)),y0=Math.max(hb,1-(1-fb)*pxf*kv/H),my=fy=>y0+(fy-fb)*pxf*kv/H;/* 공간이 남으면 시안처럼 화면 아래쪽에 붙임 *//* 모양 비율은 유지, 제목 아래 공간이 모자랄 때만 세로로 줄임 */
+  let kx=1;{const sec=document.querySelector('.scene'),el=sec&&sec.querySelector('.hero-sub');if(el&&!MOB){const r=el.getBoundingClientRect(),t0=sec.getBoundingClientRect().top,pt=(r.top-t0)/H,pb=(r.bottom-t0)/H,pl=r.left/W;
+    const ly=[my(.6122),my(.7893)];if(ly[1]>pt-.03&&ly[0]<pb+.03)kx=Math.min(1,(pl-.025-.55)/(.875-.55))}}/* 화면이 가로로 넓어 고리가 오른쪽 소개 문구와 같은 높이에 오면, 경로를 가로로 줄여 문구 왼쪽으로 지나가게 */
+  window.__heroKX=kx;
+  const ms=.33*W/390;/* 모바일: 같은 모양을 비율 그대로 줄여 제목 아래·소개 문구 위 빈 공간에 배치(고리는 화면 오른쪽) */
+  return HERO_N.map(([fx0,fy,z])=>{const fx=MOB?.65+(fx0*1765-1300)*ms/W:(fx0<=.55?fx0:.55+(fx0-.55)*kx),yy=MOB?hb+.03+(fy-.6122)*1457*ms/H:my(fy),d=V3(fx*2-1,1-yy*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
+    return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t)),m:0}})}
+function heroRebuild(){for(const g of groups){if(!g.hero)continue;const P=splineSamples(g.heroCp(),g.heroTw),{geo,len}=buildRibbon(P);g.rib.geometry.dispose();g.rib.geometry=geo;g.rib.material.userData.u.uNotch.value=.32/len;
+    const pf0=z=>CAMZ/(CAMZ-z),pa=geo.attributes.position,obs=[];for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}g.obs=obs;g.og=null;
+    const n=pa.count/2;g.ys=new Float32Array(n);for(let k=0;k<n;k++)g.ys[k]=(pa.getY(2*k)+pa.getY(2*k+1))/2}}
 /* ---------- 장면 ---------- */
 const groups=[];
-function addScene(i,cfg){const G=new THREE.Group();G.position.y=-i*SPACING;scene.add(G);
+function addScene(i,cfg){const G=new THREE.Group();G.position.y=-SY(i);scene.add(G);
   const fly=new THREE.Group();G.add(fly);
   const w=wordMesh(cfg.word,MOB?Math.min(cfg.ww||15.5,cfg.prod?7.2:7):(cfg.ww||15.5));G.add(w);
   if(MOB){const wh=w.geometry.parameters.height;w.scale.setScalar(.93);w.position.set(0,cfg.prod?(-2.25+cfg.ph+.5+wh*.93/2):.25,-1.4);w.rotation.set(-.06,-.14,-.02);G.remove(w);fly.add(w)}// 모바일: 제목을 제품 위에, 제품과 함께 움직여 글자와 겹치지 않게
@@ -651,7 +675,7 @@ function addScene(i,cfg){const G=new THREE.Group();G.position.y=-i*SPACING;scene
     for(let n=0;n<(MOB?2:3);n++){const a=['dof',[tps[(i+n)%6],10+Math.round(r()*6)],(r()*2-1)*8.5,(r()*2-1)*3.8,-2.5-r()*3,.32+r()*.22,0,0,r()*60];if(MOB){a[2]*=.35;a[5]*=.8}cfg.props.push(a)}}
   (cfg.props||[]).forEach(([type,arg,x,y,z,s,rx,ry,rz],k)=>{const o=PROPS[type](arg);o.position.set(x,y,z);o.scale.setScalar(s);o.rotation.set(rx*D2R,ry*D2R,(o.userData.dipy?(rz%24-12):rz)*D2R);fly.add(o);
     items.push(type==='blur'?{o,amp:.1,sp:.5+k*.1,base:y}:type==='dof'?{o,amp:.14,sp:.45+k*.07,base:y,dof:true,sd:k%2?1:-1}:{o,amp:.12+k%3*.04,sp:.8+k*.15,base:y,flake:true,ry0:ry*D2R,sd:k%2?1:-1,hg:hang(i*13+k)})});
-  const rb=ribbon(cfg.rib,keep);(cfg.heroRib?G:fly).add(rb);
+  if(cfg.heroRib)cfg.rib.cp=()=>heroCp(G,w);const rb=ribbon(cfg.rib,keep);(cfg.heroRib?G:fly).add(rb);
   // 리본·제품과 화면상 겹치지 않게 할 장애물(원근 투영 기준) — 화면 글자 영역은 size()에서 추가
   const pf0=z=>CAMZ/(CAMZ-z),pa=rb.geometry.attributes.position,obs=[];
   for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}
@@ -660,14 +684,14 @@ function addScene(i,cfg){const G=new THREE.Group();G.position.y=-i*SPACING;scene
   for(const it of items)if(!it.turn)it.p0=it.o.position.clone();
   let ys=null;if(cfg.heroRib){const p=rb.geometry.attributes.position,n=p.count/2;ys=new Float32Array(n);for(let k=0;k<n;k++)ys[k]=(p.getY(2*k)+p.getY(2*k+1))/2}
   const wtop=w.position.y+w.geometry.parameters.height*w.scale.y/2;
-  groups.push({G,fly,items,i,rib:rb,rs:cfg.rs||null,keep,obs,hero:!!cfg.heroRib,ys,word:w,y0:G.position.y,sc:1,offY:0,
+  groups.push({heroCp:cfg.heroRib?cfg.rib.cp:null,heroTw:cfg.rib.tw,G,fly,items,i,rib:rb,rs:cfg.rs||null,keep,obs,hero:!!cfg.heroRib,ys,word:w,y0:G.position.y,sc:1,offY:0,
     span:keep?[-2.25-keep.platH-.2,wtop]:[-5.55,wtop],platR:keep?keep.platR:3.4});}
 
 const F=(t,g,x,y,z,s,a,b,c)=>['flake',[t,g],x,y,z,s,a,b,c],BL=(t,x,y,z,s)=>['blur',[t],x,y,z,s,0,0,0];
 addScene(0,{word:['LISTEN,','RESEARCH,','ANSWER.'],ww:10.5,wy:.2,wx:-.4,
   props:[F('dendrite',1,6.6,1.6,.6,1.25,15,-30,8),F('needle',0,-5.4,2.4,-.4,1.35,-20,25,0),F('broad',0,-6.1,-2.3,1.2,.85,25,15,-10),F('plate',0,2.2,-3.3,.4,.62,-15,-20,20),F('star',0,6.1,-.4,-1,.55,10,40,0),
     BL('fern',-6.4,.3,-7,1.4),BL('dendrite',6.4,3.2,-8,1.6),BL('star',2.6,-3.6,-6,1)],
-  rib:{cp:heroRib,tw:{amp:7,ph:2.2,sign:1}},heroRib:true});
+  rib:{tw:{amp:7,ph:2.2,sign:1,k:.3,flips:HERO_FLIP.map(at=>({at,w:.75}))}},heroRib:true});
 await nf();addScene(1,{word:['NONI ENERGY'],ww:14,prod:'noni',ph:3.9,
   props:[F('fern',0,-5.3,1.1,-.4,1.15,10,30,0),F('dendrite',1,6.3,3.95,-.8,.72,-15,-25,10),F('needle',0,-4.6,-2.1,1.4,.7,20,-20,0),F('star',0,5.6,-.2,.2,.55,0,35,0),BL('plate',-2.6,3.4,-7,1.2),BL('fern',6.6,-3,-8,1.6)],
   rib:{mirror:true,cp:prodRib({prof:PROF.noni,wrap:{y0:.2,y1:1.95,turns:-2,tilt:.15,gap:.55,grow:.32},entry:[[-10.5,.4,-.4],[-6,-1.3,-.8],2.6],out:{F:[12.8,1.9,1.1],ang:11,l1:3,l2:4.5}}),tw:{amp:5.5,ph:.6,sign:-1}}});
@@ -684,14 +708,14 @@ await nf();addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
 
 /* ---------- 스크롤(부드럽게) · 리사이즈 · 루프 ---------- */
 let target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
-let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();SC=Math.min(1,camera.aspect/1.78);
-  const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');sc.forEach((e,i)=>e.style.height=(i==sc.length-1?h:sh)+'px');
+let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();groups.forEach(g=>{g.y0=-SY(g.i)});SC=Math.min(1,camera.aspect);/* 카메라는 가로 시야가 고정(가로가 더 긴 창) → 세로로 더 긴 창에서만 비율만큼 축소 */
+  const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');sc.forEach((e,i)=>e.style.height=(i==sc.length-1?h:GAP(i+1)/visH()*h)+'px');
   if(MOB){document.querySelectorAll('.view').forEach(v=>v.style.height=h+'px');const vh=visH(),vw=vh*camera.aspect,ty=py=>(h/2-py)*vh/h;
     groups.forEach((g,i)=>{const sec=sc[i],top=sec.getBoundingClientRect().top,rr=el=>{const r=el.getBoundingClientRect();return [r.top-top,r.bottom-top]};
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
+  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
@@ -768,16 +792,16 @@ else{on('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5
 const clock=new THREE.Clock();const ease=t=>t*t*((1.7+1)*t-1.7);
 let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;ribT.value=T;
   if(MOB&&T>3){fAcc+=dt;fN++;if(fN>=60){const avg=fAcc/fN;fAcc=0;fN=0;if(avg>.024&&DPR>1){DPR=Math.max(1,DPR-.25);renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight,false)}}}/* 모바일: 프레임이 느리면 해상도를 단계적으로 낮춤 */if(MOB)mx+=(mxT-mx)*Math.min(1,dt*(tx0==null?2.5:10));
-  cur+=(target-cur)*Math.min(1,dt*7);hdr.classList.toggle('solid',MOB||cur>bandTop-120);wrap.style.transform=`translate3d(0,${-cur}px,0)`;
+  cur+=(target-cur)*Math.min(1,dt*7);hdr.classList.toggle('solid',MOB||cur>8);wrap.style.transform=`translate3d(0,${-cur}px,0)`;
   const camY=-cur*visH()/innerHeight;camera.position.y=camY;
-  for(const g of groups){const d=(camY-g.y0)/-SPACING; // 0=정면, +면 지나감
+  for(const g of groups){const sp=GAP(g.i+1),d=(camY-g.y0)/-sp; // 0=정면, +면 지나감
     if(MOB){const on=d>-1.15&&d<1.15;g.G.visible=on;if(!on)continue}/* 모바일: 화면 밖 장면은 그리지 않음 */
-    const dE=-visH()/SPACING,out=ease(THREE.MathUtils.clamp((d-.36)/.64,0,1)),inn=1-THREE.MathUtils.smoothstep(d,dE,-.1);
+    const dE=-visH()/sp,out=ease(THREE.MathUtils.clamp((d-.36)/.64,0,1)),inn=1-THREE.MathUtils.smoothstep(d,dE,-.1);
     g.fly.position.set(out*10-inn*4,inn*-1.5+(g.liftY||0),out*8);g.fly.rotation.set(my*.05,mx*.12+inn*-.3,0);
     if(g.keep)g.fly.userData.plat.rotation.y+=dt*(g.i%2?-1:1)*Math.PI*2/40;// 받침대: 노니 왼쪽, 지우개 오른쪽, 브라이트닝 왼쪽, 레티날 오른쪽
     for(const it of g.items){if(it.amp)it.o.position.y=it.base+Math.sin(T*it.sp+it.base)*it.amp;if(it.dof){if(!it.o.userData.dipy)it.o.rotation.z+=dt*.05*it.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((it.base*7.3%1+1)%1))+it.sp*9);it.o.material.opacity=.5+.5*pp;it.o.material.color.setScalar(.85+.4*pp)}if(it.flake){it.o.rotation.y=it.ry0+hangAng(it.hg,T);
 }if(it.turn)it.o.rotation.y+=(mx*.6-it.o.rotation.y)*Math.min(1,dt*4)/* 제품: 마우스 위치로만 회전 */}
-    let q;if(g.hero){const p=MOB?Math.max(THREE.MathUtils.clamp((T-.8)/2.8,0,1),THREE.MathUtils.clamp(d/.3,0,1)):THREE.MathUtils.clamp((d-.02)/.62,0,1);/* 모바일: 첫 화면에서 바로 그려짐 */q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
+    let q;if(g.hero){const p=Math.max(THREE.MathUtils.clamp((T-.8)/2.8,0,1),THREE.MathUtils.clamp(d/.3,0,1));/* 모바일: 첫 화면에서 바로 그려짐 */q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
     else{const r0=.42*dE,r1=-.03,p=THREE.MathUtils.clamp((d-r0)/(r1-r0),0,1);q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
     g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show}
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
