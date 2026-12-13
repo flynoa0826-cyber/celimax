@@ -674,9 +674,9 @@ function coilPts(G,w,mob){const W=innerWidth,H=innerHeight,cam=camera.clone();ca
   const Hb=mob?H:Math.min(H,W/1.78),Wb=mob?W:Hb*1.78,x0=(W-Wb)/2,y0=(H-Hb)/2,sx=G.scale.x,z=.5;let fx=COIL.fx,ft=COIL.top,fb=COIL.bot,k=1,Y=f=>y0+f*Hb,X=f=>W*f;
   let rpx=COIL.r1*Wb;if(!mob){fb=ft+(COIL.bot-COIL.top)*H/Hb;rpx=COIL.r1*1.78*H;/* 트리 크기는 화면 높이 기준(창 폭이 좁아도 큰 화면과 같은 크기) */
     const hs=document.querySelector('.hero-sub');if(hs){hs.style.top='';hs.style.bottom='';hs.style.left='';hs.style.right='';const r=hs.getBoundingClientRect(),cx=X(fx),bot=Y(fb)+.015*H;if(r.height&&r.left<cx+rpx*1.1&&r.right>cx-rpx*1.1&&r.top<bot){const pr=hs.offsetParent.getBoundingClientRect(),pa=w.geometry.parameters,P=v=>{const q=w.localToWorld(v).project(cam);return [(q.x+1)/2*W,(1-q.y)/2*H]},wl=P(V3(-pa.width/2,-pa.height/2,0));hs.style.left=Math.max(24,wl[0]+.01*W-pr.left)+'px';hs.style.right='auto';hs.style.top=(wl[1]+.03*H-pr.top)+'px';hs.style.bottom='auto'}}}/* 세로가 긴 창: 트리와 겹치는 소개 문구를 제목(ANSWER.) 아래 왼쪽으로 */
-  if(mob){const pa=w.geometry.parameters;let b=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);b=Math.max(b,(1-v.y)/2)}fx=.78;ft=b+.03;fb=b+.25;Y=f=>H*f}/* 모바일: 제목 아래 오른쪽 */
+  if(mob){const pa=w.geometry.parameters;let b=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);b=Math.max(b,(1-v.y)/2)}fx=.78;ft=b+.03;fb=ft+2.3*.115*W/H;Y=f=>H*f}/* 모바일: 제목 아래 오른쪽 */
   const at=(px,py)=>{const d=V3(px/W*2-1,1-py/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;return G.worldToLocal(cam.position.clone().addScaledVector(d,t))};
-  const T=at(X(fx),Y(ft)),B=at(X(fx),Y(fb)),R1=at(X(fx)+(mob?.11*W:rpx),Y(fb)).x-B.x,R0=R1*COIL.r0/COIL.r1,N=COIL.turns*28,pts=[];
+  const T=at(X(fx),Y(ft)),B=at(X(fx),Y(fb)),R1=at(X(fx)+(mob?.115*W:rpx),Y(fb)).x-B.x,R0=R1*COIL.r0/COIL.r1,N=COIL.turns*28,pts=[];
   for(let i=0;i<=N;i++){const t=i/N,a=t*COIL.turns*Math.PI*2,r=R0+(R1-R0)*Math.pow(t,.85);pts.push({p:V3(T.x+r*Math.sin(a),T.y+(B.y-T.y)*t,T.z+r*Math.cos(a)),m:1,up:V3(0,1,0)})}
   return {pts,top:T.y,T,B,R1,k}}
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;g.rib.visible=false;if(g.rib2)g.rib2.visible=false;/* 가로 2줄 삭제 */
@@ -697,6 +697,7 @@ function addScene(i,cfg){const G=new THREE.Group();G.position.y=-SY(i);scene.add
     keep={r,y0:-2.25,y1:-2.25+cfg.ph,prof:PROF[cfg.prod],cz:cfg.pz||0,platR:pl.userData.R,platH:pl.userData.H};}
   {let sd=97+i*131;const r=()=>(sd=(sd*16807)%2147483647)/2147483647,tps=['dendrite','star','fern','plate','needle','broad'];cfg.props=(cfg.props||[]).slice();
     if(MOB)cfg.props=cfg.props.filter(p=>p[0]==='flake').slice(0,2).map(p=>{const q=p.slice();q[2]*=.4;q[5]*=.72;return q});// 모바일: 선명한 결정 2개(작게)// 눈송이 추가: 선명한 결정 2개 + 흐린 작은 결정 5개
+    if(MOB&&i===0)cfg.props.unshift(['flake',['plate',0],-2.6,3.6,-.6,.5,-15,20,10]);/* 모바일: 인트로 왼쪽 위 장식 */
     for(let n=0;n<0;n++)cfg.props.push(['flake',[tps[(i+n*2)%6],n],(r()*2-1)*7.5,(r()*2-1)*3.4,-.6+r()*1.4,.5+r()*.25,(r()-.5)*40,(r()-.5)*60,(r()-.5)*30]);
     for(let n=0;n<(MOB?2:3);n++){const a=['dof',[tps[(i+n)%6],10+Math.round(r()*6)],(r()*2-1)*8.5,(r()*2-1)*3.8,-2.5-r()*3,.32+r()*.22,0,0,r()*60];if(MOB){a[2]*=.35;a[5]*=.8}cfg.props.push(a)}}
   (cfg.props||[]).forEach(([type,arg,x,y,z,s,rx,ry,rz],k)=>{const o=PROPS[type](arg);o.position.set(x,y,z);o.scale.setScalar(s);o.rotation.set(rx*D2R,ry*D2R,(o.userData.dipy?(rz%24-12):rz)*D2R);fly.add(o);
@@ -807,8 +808,8 @@ function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH()
       if(o.visible)break}
       it.base=o.position.y;it.gap=+gapAt(o.position.x,o.position.y).toFixed(2);if(mut&&o.visible){const f=pf(o.position.z);placed.push([o.position.x*f,(o.position.y+(g.liftY||0))*f,sc*f])}}}}
 let lastW=innerWidth,lastH=innerHeight,rzT=0;const quick=()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
-on('resize',()=>{if((innerWidth<=768)!==MOB){quick();return}/* PC↔모바일 전환은 바깥에서 장면을 새로 만듦 */if(MOB&&innerWidth===lastW&&Math.abs(innerHeight-lastH)<160)return;/* 모바일: 주소창이 접히고 펴질 때마다 다시 계산하지 않음 */
-  if(!MOB)quick();/* 크기를 바꾸는 동안은 화면 비율만 바로 맞춤 */clearTimeout(rzT);rzT=setTimeout(()=>{lastW=innerWidth;lastH=innerHeight;size(true)},MOB?180:250)});on('scroll',()=>target=scrollY,{passive:true});
+on('resize',()=>{if((innerWidth<=768)!==MOB){quick();return}/* PC↔모바일 전환은 바깥에서 장면을 새로 만듦 */if(MOB&&innerWidth===lastW&&innerHeight===lastH)return;
+  quick();/* 모바일도 주소창이 접히고 펴지면 화면 비율을 바로 맞추고, 장면 위치를 다시 계산(글자와 3D가 어긋나지 않게) *//* 크기를 바꾸는 동안은 화면 비율만 바로 맞춤 */clearTimeout(rzT);rzT=setTimeout(()=>{lastW=innerWidth;lastH=innerHeight;const sc=[...document.querySelectorAll('.scene')],y=scrollY;let si=0;sc.forEach((e,i)=>{if(e.offsetTop<=y)si=i});const fr=sc[si]?(y-sc[si].offsetTop)/Math.max(1,sc[si].offsetHeight):0;size(true);/* 크기가 바뀌어도 보던 장면의 같은 위치를 유지 */if(sc[si]){const ny=sc[si].offsetTop+fr*sc[si].offsetHeight;scrollTo(0,ny);target=cur=ny}},MOB?180:250)});on('scroll',()=>target=scrollY,{passive:true});
 let mxT=0,tx0=null,ty0=0;
 if(MOB){// 모바일: 손가락으로 좌우로 끌면 제품이 돌고, 놓으면 제자리로
   on('touchstart',e=>{const t=e.touches[0];tx0=t.clientX;ty0=t.clientY},{passive:true});
