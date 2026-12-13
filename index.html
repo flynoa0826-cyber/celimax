@@ -665,6 +665,8 @@ function heroLine(G,w,pts,mob){const W=innerWidth,H=innerHeight,cam=camera.clone
   const Hb=mob?H:Math.min(H,W/1.78),y0=(H-Hb)/2,sx=G.scale.x,z=.5;let map=fy=>y0+fy*Hb;
   if(mob){const pa=w.geometry.parameters;let t=1,b=0;for(const x of [-pa.width/2,pa.width/2])for(const y of [-pa.height/2,pa.height/2]){const v=w.localToWorld(V3(x,y,0)).project(cam),f=(1-v.y)/2;t=Math.min(t,f);b=Math.max(b,f)}
     map=fy=>H*(fy<.5?t-.03:b+.04)}/* 모바일: 제목 바로 위·아래 */
+  else if(pts===HERO_BOT){const sec=document.querySelector('.scene'),el=sec&&sec.querySelector('.hero-sub');if(el){const r=el.getBoundingClientRect(),t0=sec.getBoundingClientRect().top,pT=r.top-t0,pB=r.bottom-t0,half=HW*(H/visH())*sx*CAMZ/(CAMZ-z)+10;
+    if(map(.8)+half>pT){const base=pB+16+half;map=fy=>base+Math.max(0,fy-.788)*Hb}}}/* 아랫줄이 오른쪽 소개 문구와 겹치는 창 크기에서는 문구 아래로 지나가게 */
   return pts.map(([fx,fy])=>{const d=V3(fx*2-1,1-map(fy)/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t2=(zw-cam.position.z)/d.z;
     return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t2)),m:0}})}
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;const pf0=z=>CAMZ/(CAMZ-z),obs=[];
