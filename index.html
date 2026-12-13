@@ -665,14 +665,13 @@ function heroLine(G,w,pts,mob){const W=innerWidth,H=innerHeight,cam=camera.clone
   const Hb=mob?H:Math.min(H,W/1.78),y0=(H-Hb)/2,sx=G.scale.x,z=.5;let map=fy=>y0+fy*Hb;
   if(mob){const pa=w.geometry.parameters;let t=1,b=0;for(const x of [-pa.width/2,pa.width/2])for(const y of [-pa.height/2,pa.height/2]){const v=w.localToWorld(V3(x,y,0)).project(cam),f=(1-v.y)/2;t=Math.min(t,f);b=Math.max(b,f)}
     map=fy=>H*(fy<.5?t-.03:b+.04)}/* 모바일: 제목 바로 위·아래 */
-  else if(pts===HERO_BOT){const sec=document.querySelector('.scene'),el=sec&&sec.querySelector('.hero-sub');if(el){const r=el.getBoundingClientRect(),t0=sec.getBoundingClientRect().top,pT=r.top-t0,pB=r.bottom-t0,half=HW*(H/visH())*sx*CAMZ/(CAMZ-z)+10;
-    if(map(.8)+half>pT){const base=pB+16+half;map=fy=>base+Math.max(0,fy-.788)*Hb}}}/* 아랫줄이 오른쪽 소개 문구와 겹치는 창 크기에서는 문구 아래로 지나가게 */
+
   return pts.map(([fx,fy])=>{const d=V3(fx*2-1,1-map(fy)/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t2=(zw-cam.position.z)/d.z;
     return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t2)),m:0}})}
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;const pf0=z=>CAMZ/(CAMZ-z),obs=[];
-    if(!g.rib2){g.rib2=new THREE.Mesh(g.rib.geometry,g.rib.material);g.rib2.frustumCulled=false;g.rib2.renderOrder=3;g.G.add(g.rib2)}
+    if(!g.rib2){const m2=ribbonMaterial();m2.userData.u.uSway.value=0;if(MOB&&typeof mobM==='function')mobM(m2);g.rib2=new THREE.Mesh(g.rib.geometry,m2);g.rib2.frustumCulled=false;g.rib2.renderOrder=3;g.G.add(g.rib2)}
     g.rib.visible=g.rib2.visible=true;
-    for(const [mesh,pts] of [[g.rib,HERO_BOT],[g.rib2,HERO_TOP]]){const P=splineSamples(heroLine(g.G,g.word,pts,MOB),{amp:7,ph:1.3,sign:1,k:.3}),{geo,len}=buildRibbon(P);const old=mesh.geometry;mesh.geometry=geo;if(old!==g.rib.geometry&&old!==g.rib2.geometry)old.dispose();g.rib.material.userData.u.uNotch.value=.32/len;
+    for(const [mesh,pts] of [[g.rib,HERO_BOT],[g.rib2,HERO_TOP]]){const P=splineSamples(heroLine(g.G,g.word,pts,MOB),{amp:7,ph:1.3,sign:1,k:.3}),{geo,len}=buildRibbon(P);const old=mesh.geometry;mesh.geometry=geo;if(old!==g.rib.geometry&&old!==g.rib2.geometry)old.dispose();mesh.material.userData.u.uNotch.value=.32/len;
       const pa=geo.attributes.position;for(let k=0;k<pa.count;k+=2){const f=pf0(pa.getZ(k));obs.push([pa.getX(k)*f,pa.getY(k)*f,HW*f+.3])}}
     g.obs=obs;g.og=null;const pa=g.rib.geometry.attributes.position,n=pa.count/2;g.ys=new Float32Array(n);for(let k=0;k<n;k++)g.ys[k]=(pa.getY(2*k)+pa.getY(2*k+1))/2}}
 /* ---------- 장면 ---------- */
@@ -818,9 +817,9 @@ let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDel
     if(g.keep)g.fly.userData.plat.rotation.y+=dt*(g.i%2?-1:1)*Math.PI*2/40;// 받침대: 노니 왼쪽, 지우개 오른쪽, 브라이트닝 왼쪽, 레티날 오른쪽
     for(const it of g.items){if(it.amp)it.o.position.y=it.base+Math.sin(T*it.sp+it.base)*it.amp;if(it.dof){if(!it.o.userData.dipy)it.o.rotation.z+=dt*.05*it.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((it.base*7.3%1+1)%1))+it.sp*9);it.o.material.opacity=.5+.5*pp;it.o.material.color.setScalar(.85+.4*pp)}if(it.flake){it.o.rotation.y=it.ry0+hangAng(it.hg,T);
 }if(it.turn)it.o.rotation.y+=(mx*.6-it.o.rotation.y)*Math.min(1,dt*4)/* 제품: 마우스 위치로만 회전 */}
-    let q;if(g.hero){const p=Math.max(THREE.MathUtils.clamp((T-.8)/2.8,0,1),THREE.MathUtils.clamp(d/.3,0,1));/* 모바일: 첫 화면에서 바로 그려짐 */q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
+    let q,q2=null;const eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;if(g.hero){if(g.t0==null&&!document.getElementById('ld'))g.t0=T;/* 로딩 화면이 사라진 뒤부터 그려지기 시작 */const p=Math.max(g.t0==null?0:THREE.MathUtils.clamp((T-g.t0-.3)/4.4,0,1),THREE.MathUtils.clamp(d/.3,0,1));q2=eio(THREE.MathUtils.clamp(p*2,0,1));q=eio(THREE.MathUtils.clamp(p*2-1,0,1))}/* 인트로: 윗줄이 먼저 다 그려진 뒤 아랫줄 */
     else{const r0=.42*dE,r1=-.03,p=THREE.MathUtils.clamp((d-r0)/(r1-r0),0,1);q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
-    g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show;g.idle=(g.idle||0)+((g.show>.995?1:0)-(g.idle||0))*Math.min(1,dt*.8);g.rib.material.userData.u.uIdle.value=g.idle}
+    g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show;g.idle=(g.idle||0)+((g.show>.995?1:0)-(g.idle||0))*Math.min(1,dt*.8);g.rib.material.userData.u.uIdle.value=g.idle;if(g.rib2&&q2!=null){const u2=g.rib2.material.userData.u;g.show2=(g.show2??q2)+(q2-(g.show2??q2))*Math.min(1,dt*9);u2.uShow.value=g.show2;u2.uIdle.value=g.idle}}
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
   for(const f of low.flakes){f.o.visible=lowOn;if(!lowOn)continue;f.o.position.y=f.base+Math.sin(T*.7+f.base)*.1;if(f.dof){if(!f.o.userData.dipy)f.o.rotation.z+=dt*.05*f.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((f.base*7.3%1+1)%1))+f.sd*2+f.base);f.o.material.opacity=.5+.5*pp;f.o.material.color.setScalar(.85+.4*pp)}else f.o.rotation.y=f.ry0+hangAng(f.hg,T)}
   renderer.render(scene,camera);if(alive)requestAnimationFrame(frame)}
