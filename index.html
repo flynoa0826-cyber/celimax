@@ -252,7 +252,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
 camera.setFocalLength(60); // Noomo와 동일
-const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>visH()*1.02,SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 모든 장면 같은 간격: 화면 높이의 1.02배(비율) — 어떤 창 크기에서도 장면끼리 겹치지 않고 같은 리듬 */
+const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>SPACING/2*SCB(),SCB=()=>{const a=innerWidth/innerHeight;return a>1.78?1.78/a:Math.min(1,a)},SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 모든 장면 같은 간격: 화면 높이의 1.02배(비율) — 어떤 창 크기에서도 장면끼리 겹치지 않고 같은 리듬 */
 camera.position.set(0,0,CAMZ);
 const visH=()=>2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*CAMZ;
 
@@ -712,14 +712,14 @@ await nf();addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
 
 /* ---------- 스크롤(부드럽게) · 리사이즈 · 루프 ---------- */
 let target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
-let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();groups.forEach(g=>{g.y0=-SY(g.i)});SC=Math.min(1,camera.aspect);/* 카메라는 가로 시야가 고정(가로가 더 긴 창) → 세로로 더 긴 창에서만 비율만큼 축소 */
+let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();groups.forEach(g=>{g.y0=-SY(g.i)});SC=SCB();/* 16:9 디자인 상자 기준: 넓은 창은 높이에, 좁은 창은 폭에 맞춰 같은 비율로 *//* 카메라는 가로 시야가 고정(가로가 더 긴 창) → 세로로 더 긴 창에서만 비율만큼 축소 */
   const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');sc.forEach((e,i)=>e.style.height=(i==sc.length-1?h:GAP(i+1)/visH()*h)+'px');
-  if(MOB){document.querySelectorAll('.view').forEach(v=>v.style.height=h+'px');const vh=visH(),vw=vh*camera.aspect,ty=py=>(h/2-py)*vh/h;
+  if(MOB){document.querySelectorAll('.view').forEach(v=>{v.style.height=h+'px';v.style.top=''});const vh=visH(),vw=vh*camera.aspect,ty=py=>(h/2-py)*vh/h;
     groups.forEach((g,i)=>{const sec=sc[i],top=sec.getBoundingClientRect().top,rr=el=>{const r=el.getBoundingClientRect();return [r.top-top,r.bottom-top]};
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');const ppu=h/visH(),mr=document.querySelector('.scene .meta-r'),mL=mr?mr.getBoundingClientRect().left:w-372;groups.forEach(g=>{g.sc=g.keep?Math.min(SC,Math.max(.45,(mL-w/2-24)/(g.platR*ppu))):SC;g.offY=0;g.G.scale.setScalar(g.sc);g.G.position.y=g.y0})/* 받침대가 오른쪽 제품 설명(폭 300+여백)과 겹치지 않을 만큼만 */}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
+  else{const Hb=Math.min(h,w/1.78);document.querySelectorAll('.view').forEach(v=>{v.style.height=Hb+'px';v.style.top=(h-Hb)/2+'px'});/* 글자도 16:9 디자인 상자 안에 배치(상자는 화면 가운데) */const ppu=h/visH(),mr=document.querySelector('.scene .meta-r'),mL=mr?mr.getBoundingClientRect().left:w-372;groups.forEach(g=>{g.sc=g.keep?Math.min(SC,Math.max(.45,(mL-w/2-24)/(g.platR*ppu))):SC;g.offY=0;g.G.scale.setScalar(g.sc);g.G.position.y=g.y0})/* 받침대가 오른쪽 제품 설명(폭 300+여백)과 겹치지 않을 만큼만 */}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
@@ -765,7 +765,7 @@ let plTok=0;function placeFlakesLazy(budget=10){/* 창 크기 변경 뒤: 보고
 function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH(),pf=z=>CAMZ/(CAMZ-z);
   {const g=groups[si];if(!g)return;const k=vh/h/g.sc,oy=g.offY/g.sc,top=sec.getBoundingClientRect().top,dom=[];
     sec.querySelectorAll('.view > *').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const x0=(r.left-w/2)*k-.2,x1=(r.right-w/2)*k+.2,y0=(h/2-(r.bottom-top))*k-oy-.2,y1=(h/2-(r.top-top))*k-oy+.2;dom.push([x0,x1,y0,y1])});
-    const FX=w/2*k,FY0=-h/2*k-oy,FY1=(h/2-(MOB?64:84))*k-oy;/* 화면 밖·상단 메뉴 뒤로 나가지 않게(PC·모바일 공통) */// 모바일: 화면 밖·헤더 아래로 나가지 않게
+    const Hb=MOB?h:Math.min(h,w/1.78),FX=w/2*k,FY0=-Hb/2*k-oy,FY1=(Math.min(Hb/2,h/2-(MOB?64:84)))*k-oy;/* 화면 밖·상단 메뉴 뒤로 나가지 않게(PC·모바일 공통) */// 모바일: 화면 밖·헤더 아래로 나가지 않게
     const obs=g.obs;
     {const w=g.word;w.updateMatrix();if(!w.geometry.boundingBox)w.geometry.computeBoundingBox();const bb=w.geometry.boundingBox,f=pf(w.position.z);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;// 큰 제목 글자 영역도 피함
       for(const X of [bb.min.x,bb.max.x])for(const Y of [bb.min.y,bb.max.y])for(const Z of [bb.min.z,bb.max.z]){const v=V3(X,Y,Z).applyMatrix4(w.matrix),ff=pf(v.z);x0=Math.min(x0,v.x*ff);x1=Math.max(x1,v.x*ff);y0=Math.min(y0,v.y*ff);y1=Math.max(y1,v.y*ff)}
