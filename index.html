@@ -251,7 +251,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
 camera.setFocalLength(60); // Noomo와 동일
-const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>i<=1?SPACING:(SPACING+visH())/2,SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 인트로→첫 제품은 그대로, 제품과 제품 사이는 장면 사이 빈 공간(간격−한 화면 높이)을 절반으로 */
+const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>i<=1?SPACING:SPACING/2,SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 인트로→첫 제품은 그대로, 제품과 제품 사이 간격은 이전(14/16)의 절반 */
 camera.position.set(0,0,CAMZ);
 const visH=()=>2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*CAMZ;
 
@@ -658,7 +658,7 @@ function heroCp(G,w){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.pos
     const d=V3(px/W*2-1,1-py/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
     return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t)),m:0}})}
 const heroScale=()=>{const W=innerWidth,H=innerHeight,u=Math.min(W/1765,H/1457);return u*.6806*1765/(W>=H?W:H)};/* 시안을 그린 화면(1765×1457)에서 제목 크기 비율 그대로 */
-function heroRebuild(){for(const g of groups){if(!g.hero)continue;const P=splineSamples(g.heroCp(),g.heroTw),{geo,len}=buildRibbon(P);g.rib.geometry.dispose();g.rib.geometry=geo;g.rib.material.userData.u.uNotch.value=.32/len;
+function heroRebuild(){for(const g of groups){if(!g.hero)continue;g.rib.visible=false;g.obs=[];g.og=null;continue;/* 인트로 리본 제거 */const P=splineSamples(g.heroCp(),g.heroTw),{geo,len}=buildRibbon(P);g.rib.geometry.dispose();g.rib.geometry=geo;g.rib.material.userData.u.uNotch.value=.32/len;
     const pf0=z=>CAMZ/(CAMZ-z),pa=geo.attributes.position,obs=[];for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}g.obs=obs;g.og=null;
     const n=pa.count/2;g.ys=new Float32Array(n);for(let k=0;k<n;k++)g.ys[k]=(pa.getY(2*k)+pa.getY(2*k+1))/2}}
 /* ---------- 장면 ---------- */
@@ -683,7 +683,7 @@ function addScene(i,cfg){const G=new THREE.Group();G.position.y=-SY(i);scene.add
   const pf0=z=>CAMZ/(CAMZ-z),pa=rb.geometry.attributes.position,obs=[];
   for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}
   if(keep)for(let y=keep.y0;y<=keep.y1;y+=.25)obs.push([0,y,keep.r+.35]);
-  if(keep&&MOB)for(let x=-keep.platR;x<=keep.platR+.01;x+=.3)obs.push([x,-2.25-keep.platH/2,.5]);/* 모바일: 받침대도 피함 */
+  if(keep)for(let x=-keep.platR-.2;x<=keep.platR+.21;x+=.25)obs.push([x,-2.25-keep.platH/2,keep.platH/2+(MOB?.2:.45)]);/* 받침대도 피함(PC·모바일 공통, 테두리 돌기 포함 여유) */
   for(const it of items)if(!it.turn)it.p0=it.o.position.clone();
   let ys=null;if(cfg.heroRib){const p=rb.geometry.attributes.position,n=p.count/2;ys=new Float32Array(n);for(let k=0;k<n;k++)ys[k]=(p.getY(2*k)+p.getY(2*k+1))/2}
   const wtop=w.position.y+w.geometry.parameters.height*w.scale.y/2;
@@ -747,7 +747,7 @@ function lowerFlakes(){// 하단: 크기·위치를 불규칙하게(카드 모�
   [x,y]=nudge(n0.r+.05,n0.b-.15,.3,0,-1);add('dof','needle',x,y,-1.8,.32,4);                          // 첫 숫자 칸 아래, 흐리게
   [x,y]=nudge(hw-.9,(WR(document.querySelector('.state')).b+c1.t)/2,.3,-1,0);add('dof','broad',x,y,-2.6,.34,5)}
 /* 리본 장애물(장면당 약 3,000점)을 칸으로 나눠, 가까운 칸부터 찾아 가장 가까운 거리만 정확히 구함 */
-function obsMin(g,cx,cy){let G=g.og;if(!G){const o=g.obs,S=.5;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,mw=0;for(const [x,y,w] of o){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);mw=Math.max(mw,w)}
+function obsMin(g,cx,cy){if(!g.obs.length)return 1e9;let G=g.og;if(!G){const o=g.obs,S=.5;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,mw=0;for(const [x,y,w] of o){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);mw=Math.max(mw,w)}
     const nx=Math.floor((x1-x0)/S)+1,ny=Math.floor((y1-y0)/S)+1,c=Array.from({length:nx*ny},()=>[]);for(const p of o)c[Math.floor((p[1]-y0)/S)*nx+Math.floor((p[0]-x0)/S)].push(p);G=g.og={S,x0,y0,nx,ny,c,mw}}
   const {S,x0,y0,nx,ny,c,mw}=G;if(!nx||!c.length)return 1e9;const ix=Math.floor((cx-x0)/S),iy=Math.floor((cy-y0)/S);
   const dx0=ix<0?-ix:ix>=nx?ix-nx+1:0,dy0=iy<0?-iy:iy>=ny?iy-ny+1:0,r0=Math.max(dx0,dy0);let best=1e9;
