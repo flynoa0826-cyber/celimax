@@ -313,8 +313,8 @@ function facetTex(){// 참고 이미지: 크기가 제각각인 불규칙 삼각
     path(xN,v);xN.fillStyle=`rgb(${(nx*.5+.5)*255|0},${(ny*.5+.5)*255|0},${(nz*.5+.5)*255|0})`;xN.fill();
     const q=r(),g=q<.35?250:q<.75?(222+r()*25):(190+r()*25),w=(r()-.5)*10;
     path(xC,v);xC.fillStyle=`rgba(${g+w|0},${g+w*.5|0},${g|0},${.55+r()*.4})`;xC.fill();
-    if(r()<.6){xC.lineWidth=2+r()*3;xC.strokeStyle='rgba(255,255,255,.75)';xC.stroke()}}
-  for(let i=0;i<40;i++){const v=tris[(r()*tris.length)|0],k=(r()*3)|0,A=v[k],B=v[(k+1)%3],gr=xC.createLinearGradient(A[0],A[1],B[0],B[1]);
+    }
+  for(let i=0;i<0;i++){const v=tris[(r()*tris.length)|0],k=(r()*3)|0,A=v[k],B=v[(k+1)%3],gr=xC.createLinearGradient(A[0],A[1],B[0],B[1]);
     ['#ff5a5a','#ffd25a','#7dff8a','#5ad2ff','#a05aff'].forEach((c,j)=>gr.addColorStop(j/4,c));xC.globalAlpha=.35+r()*.3;xC.strokeStyle=gr;xC.lineWidth=4+r()*6;
     xC.beginPath();xC.moveTo(A[0],A[1]);xC.lineTo(B[0],B[1]);xC.stroke();xC.globalAlpha=1}
   const tN=new THREE.CanvasTexture(cN),tC=new THREE.CanvasTexture(cC);tC.colorSpace=THREE.SRGBColorSpace;[tN,tC].forEach(t=>{t.anisotropy=MOB?4:16;t.wrapS=t.wrapT=THREE.RepeatWrapping});return {tN,tC}}
@@ -561,7 +561,7 @@ function splineSamples(cp,tw){tw=tw||{amp:7,ph:0};const swk=tw.k??1,FL=tw.flips|
   const P=[];let j=0;const Zv=V3(0,0,1),Yv=V3(0,1,0);
   for(let i=0;i<=N;i++){const u=i/N*tot;while(j<cp.length-2&&cum[j+1]<u)j++;const f=THREE.MathUtils.clamp((u-cum[j])/(cum[j+1]-cum[j]||1),0,1),m=cp[j].m+(cp[j+1].m-cp[j].m)*f,roll=((cp[j].roll||0)+((cp[j+1].roll||0)-(cp[j].roll||0))*f)*D2R;
     const T=pts[Math.min(i+1,N)].clone().sub(pts[Math.max(i-1,0)]).normalize();const nP=cp[j].n||Zv;let face=nP.clone().cross(T);if(face.length()<.2)face=Yv.clone();face.normalize();if(face.y<0)face.negate();
-    let rl=roll;for(const q of FL)rl+=Math.PI*THREE.MathUtils.smootherstep(u,cum[q.at]-q.w,cum[q.at]+q.w);/* 지정 지점에서 진행 방향을 축으로 180도 뒤집힘 */
+    let rl=roll;for(const q of FL){const t=THREE.MathUtils.clamp((u-cum[q.at]+q.w)/(2*q.w),0,1);rl+=Math.PI*(.75*t+.25*THREE.MathUtils.smootherstep(t,0,1))*THREE.MathUtils.smoothstep(t,0,.08)/THREE.MathUtils.smoothstep(1,0,.08)}/* 지정 지점에서 진행 방향을 축으로 180도 뒤집힘 */
     const sU=i/N*L,ang=swk*(tw.sign||1)*Math.tanh(2.2*Math.sin(sU*.16+tw.ph*1.7))*(25+20*Math.sin(sU*.37+tw.ph))*D2R*(1-m);face.applyAxisAngle(T,ang+rl*(1-m));
     const up=(cp[j].up||Yv).clone().lerp(cp[j+1].up||Yv,f).normalize(),W=face.multiplyScalar(1-m).addScaledVector(up,m).normalize();P.push({c:pts[i],W,s:sU})}
   return P}
@@ -648,14 +648,16 @@ function prodRib(o){return ()=>{// o: prof, base, wrap{y0,y1,turns,tilt,gap}, en
 const HERO_N=[[-0.1286,0.8662,0.30],[0.0187,0.8524,0.32],[0.1167,0.8579,0.35],[0.2227,0.8147,0.40],[0.3365,0.7488,0.45],[0.4153,0.7412,0.50],[0.5229,0.7563,0.55],[0.6363,0.7769,0.60],[0.7382,0.7893,0.65],[0.8176,0.7701,0.72],[0.8601,0.6946,0.80],[0.8346,0.6294,0.88],[0.7779,0.6122,0.95],[0.6986,0.6362,1.02],[0.6402,0.6884,1.10],[0.5909,0.7666,1.18],[0.5654,0.8387,1.22],[0.5671,0.9005,1.26],[0.5938,0.9417,1.30],[0.6759,0.9554,1.33],[0.8153,0.9636,1.36],[0.9479,0.9746,1.38],[1.0612,0.9897,1.40],[1.2028,1.0103,1.42]],
   HERO_FB=.6233,HERO_FLIP=[4,20];/* HERO_FB: 시안 화면에서 제목 아래 끝의 세로 위치. 제목 아래 공간 비율에 맞춰 경로를 위아래로 늘이거나 줄임 */
 function heroCp(G,w){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
-  const pa=w.geometry.parameters;let hb=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);hb=Math.max(hb,(1-v.y)/2)}
-  window.__heroHB=hb;const fb=HERO_FB||hb,sx=G.scale.x,pxf=1457*W/1765,kv=Math.min(1,(1-hb)*H/((1-fb)*pxf)),y0=Math.max(hb,1-(1-fb)*pxf*kv/H),my=fy=>y0+(fy-fb)*pxf*kv/H;/* 공간이 남으면 시안처럼 화면 아래쪽에 붙임 *//* 모양 비율은 유지, 제목 아래 공간이 모자랄 때만 세로로 줄임 */
-  let kx=0;{const sec=document.querySelector('.scene'),el=sec&&sec.querySelector('.hero-sub');if(el&&!MOB){const r=el.getBoundingClientRect(),t0=sec.getBoundingClientRect().top,pt=(r.top-t0)/H,pb=(r.bottom-t0)/H,pl=r.left/W;
-    const ly=[my(.6122),my(.7893)];if(ly[1]>pt-.03&&ly[0]<pb+.03)kx=Math.max(0,.9-pl)}}/* 고리가 오른쪽 소개 문구와 같은 높이에 오면: 고리 모양은 그대로 두고 문구 왼쪽으로 옮김(왼쪽 구간을 그만큼 줄이고, 끝은 그대로 화면 밖으로) */
-  window.__heroKX=kx;const sh=kx,mx2=fx=>fx<=.565?fx*(.565-sh)/.565:fx>.9?fx-sh*Math.max(0,(1.2-fx)/.3):fx-sh,my2=my;
-  const ms=.33*W/390;/* 모바일: 같은 모양을 비율 그대로 줄여 제목 아래·소개 문구 위 빈 공간에 배치(고리는 화면 오른쪽) */
-  return HERO_N.map(([fx0,fy,z])=>{const fx=MOB?.65+(fx0*1765-1300)*ms/W:mx2(fx0),yy=MOB?hb+.03+(fy-.6122)*1457*ms/H:my2(fy),d=V3(fx*2-1,1-yy*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
+  const pa=w.geometry.parameters;let hb=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);hb=Math.max(hb,(1-v.y)/2)}window.__heroHB=hb;
+  const sx=G.scale.x,u=Math.min(W/1765,H/1457),X=fx=>W/2+(fx-.5)*1765*u,xl=X(.565),xr=X(.86);
+  /* PC: Frame 15(1765×1457) 구도 전체를 가로·세로 같은 비율(u)로 화면에 맞춤. 고리 양쪽 리본만 화면 끝까지 늘림 */
+  const ms=.33*W/390;
+  return HERO_N.map(([fx,fy,z])=>{let px,py;
+    if(MOB){px=W*(.65)+(fx*1765-1300)*ms;py=H*(hb+.03)+(fy-.6122)*1457*ms}
+    else{py=H/2+(fy-.5)*1457*u;px=fx<.565?xl*fx/.565:fx>.86?xr+(W-xr)*(fx-.86)/(1-.86):X(fx)}
+    const d=V3(px/W*2-1,1-py/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
     return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t)),m:0}})}
+const heroScale=()=>{const W=innerWidth,H=innerHeight,u=Math.min(W/1765,H/1457);return u*.6806*1765/(W>=H?W:H)};/* 시안을 그린 화면(1765×1457)에서 제목 크기 비율 그대로 */
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;const P=splineSamples(g.heroCp(),g.heroTw),{geo,len}=buildRibbon(P);g.rib.geometry.dispose();g.rib.geometry=geo;g.rib.material.userData.u.uNotch.value=.32/len;
     const pf0=z=>CAMZ/(CAMZ-z),pa=geo.attributes.position,obs=[];for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}g.obs=obs;g.og=null;
     const n=pa.count/2;g.ys=new Float32Array(n);for(let k=0;k<n;k++)g.ys[k]=(pa.getY(2*k)+pa.getY(2*k+1))/2}}
@@ -692,7 +694,7 @@ const F=(t,g,x,y,z,s,a,b,c)=>['flake',[t,g],x,y,z,s,a,b,c],BL=(t,x,y,z,s)=>['blu
 addScene(0,{word:['LISTEN,','RESEARCH,','ANSWER.'],ww:10.5,wy:.2,wx:-.4,
   props:[F('dendrite',1,6.6,1.6,.6,1.25,15,-30,8),F('needle',0,-5.4,2.4,-.4,1.35,-20,25,0),F('broad',0,-6.1,-2.3,1.2,.85,25,15,-10),F('plate',0,2.2,-3.3,.4,.62,-15,-20,20),F('star',0,6.1,-.4,-1,.55,10,40,0),
     BL('fern',-6.4,.3,-7,1.4),BL('dendrite',6.4,3.2,-8,1.6),BL('star',2.6,-3.6,-6,1)],
-  rib:{tw:{amp:7,ph:2.2,sign:1,k:.3,flips:HERO_FLIP.map(at=>({at,w:2}))/* 꼬임 구간: 꼬임 지점 양쪽으로 리본 폭의 5배씩 천천히 돌아감 */}},heroRib:true});
+  rib:{tw:{amp:7,ph:2.2,sign:1,k:.3,flips:HERO_FLIP.map(at=>({at,w:3.4}))/* 꼬임 구간: 꼬임 지점 양쪽으로 리본 폭의 5배씩 천천히 돌아감 */}},heroRib:true});
 await nf();addScene(1,{word:['NONI ENERGY'],ww:14,prod:'noni',ph:3.9,
   props:[F('fern',0,-5.3,1.1,-.4,1.15,10,30,0),F('dendrite',1,6.3,3.95,-.8,.72,-15,-25,10),F('needle',0,-4.6,-2.1,1.4,.7,20,-20,0),F('star',0,5.6,-.2,.2,.55,0,35,0),BL('plate',-2.6,3.4,-7,1.2),BL('fern',6.6,-3,-8,1.6)],
   rib:{mirror:true,cp:prodRib({prof:PROF.noni,wrap:{y0:.2,y1:1.95,turns:-2,tilt:.15,gap:.55,grow:.32},entry:[[-10.5,.4,-.4],[-6,-1.3,-.8],2.6],out:{F:[12.8,1.9,1.1],ang:11,l1:3,l2:4.5}}),tw:{amp:5.5,ph:.6,sign:-1}}});
@@ -705,7 +707,7 @@ await nf();addScene(3,{word:['BRIGHTENING'],ww:14.5,prod:'txa',ph:3.9,
 if(MOB)queueMicrotask(()=>scene.traverse(o=>{if(o.isMesh)mobM(o.material)}));
 await nf();addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
   props:[F('dendrite',0,-5.6,1.6,-.4,1.1,10,25,0),F('fern',1,5.4,2.4,-.6,.8,-10,-30,0),F('broad',0,5.4,-.6,1,.65,20,-15,10),BL('needle',3.8,-3,-7,1.3),BL('plate',-2.4,3.6,-8,1.4)],
-  rib:{cp:prodRib({prof:PROF.tube,wrap:{y0:.55,y1:2.35,turns:-2.125,tilt:.1,gap:.16},entry:[[-10.8,-1.55,-.2],[-6,-1.6,-.5],2.2],out:{F:[12.8,2.6,1.1],ang:9,l1:3.6,l2:5.5,mk:.85}}),tw:{amp:9,ph:4.4,sign:1}}});
+  rib:{cp:prodRib({prof:PROF.tube,wrap:{y0:.55,y1:2.35,turns:-2.125,tilt:.1,gap:.16},entry:[[-10.8,-1.55,-.2],[-6,-1.6,-.5],2.2],out:{F:[12.8,.2,1.1],ang:2,l1:3.6,l2:5.5,mk:.85}}),tw:{amp:9,ph:4.4,sign:1}}});
 
 /* ---------- 스크롤(부드럽게) · 리사이즈 · 루프 ---------- */
 let target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
@@ -716,7 +718,7 @@ let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
+  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=g.hero?heroScale():SC;g.offY=0;g.G.scale.setScalar(g.sc);g.G.position.y=g.y0})}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
@@ -762,7 +764,7 @@ let plTok=0;function placeFlakesLazy(budget=10){/* 창 크기 변경 뒤: 보고
 function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH(),pf=z=>CAMZ/(CAMZ-z);
   {const g=groups[si];if(!g)return;const k=vh/h/g.sc,oy=g.offY/g.sc,top=sec.getBoundingClientRect().top,dom=[];
     sec.querySelectorAll('.view > *').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const x0=(r.left-w/2)*k-.2,x1=(r.right-w/2)*k+.2,y0=(h/2-(r.bottom-top))*k-oy-.2,y1=(h/2-(r.top-top))*k-oy+.2;dom.push([x0,x1,y0,y1])});
-    const FX=MOB?w/2*k:0,FY0=MOB?-h/2*k-oy:0,FY1=MOB?(h/2-64)*k-oy:0;// 모바일: 화면 밖·헤더 아래로 나가지 않게
+    const FX=w/2*k,FY0=-h/2*k-oy,FY1=(h/2-(MOB?64:84))*k-oy;/* 화면 밖·상단 메뉴 뒤로 나가지 않게(PC·모바일 공통) */// 모바일: 화면 밖·헤더 아래로 나가지 않게
     const obs=g.obs;
     {const w=g.word;w.updateMatrix();if(!w.geometry.boundingBox)w.geometry.computeBoundingBox();const bb=w.geometry.boundingBox,f=pf(w.position.z);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;// 큰 제목 글자 영역도 피함
       for(const X of [bb.min.x,bb.max.x])for(const Y of [bb.min.y,bb.max.y])for(const Z of [bb.min.z,bb.max.z]){const v=V3(X,Y,Z).applyMatrix4(w.matrix),ff=pf(v.z);x0=Math.min(x0,v.x*ff);x1=Math.max(x1,v.x*ff);y0=Math.min(y0,v.y*ff);y1=Math.max(y1,v.y*ff)}
@@ -772,13 +774,13 @@ function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH()
       const gapAt=(x,y)=>{const f=pf(o.position.z),R=sc*f,cx=x*f,cy=(y+(g.liftY||0))*f;let m=obsMin(g,cx,cy)-R;
         for(const [x0,x1,y0,y1] of dom){const dx=Math.max(x0-cx,0,cx-x1),dy=Math.max(y0-cy,0,cy-y1);m=Math.min(m,Math.hypot(dx,dy)-R)}
         if(mut)for(const [px,py,pr] of placed){m=Math.min(m,Math.hypot(cx-px,cy-py)-R-pr-(MOB?.5:.9));if(Math.abs(cx-px)<(R+pr)*.9||Math.abs(cy-py)<(R+pr)*(MOB?.95:.55))m=Math.min(m,-.01)}
-        if(MOB)m=Math.min(m,FX-.08-Math.abs(cx)-R,FY1-cy-R,cy-FY0-R);return m};// 같은 세로줄·가로줄 정렬 금지
-      for(const shr of (MOB?[1,.82,.68]:[1])){o.scale.setScalar(it.s0*shr);sc=o.scale.x*(o.userData.R||1)+(it.amp||0);o.visible=true;o.position.x=it.p0.x;o.position.y=it.p0.y;/* 모바일: 자리가 없으면 조금 작게 다시 찾음 */
+        m=Math.min(m,FX-.12-Math.abs(cx)-R,FY1-cy-R,cy-FY0-.08-R);return m};// 같은 세로줄·가로줄 정렬 금지
+      for(const shr of [1,.82,.68]){o.scale.setScalar(it.s0*shr);sc=o.scale.x*(o.userData.R||1)+(it.amp||0);o.visible=true;o.position.x=it.p0.x;o.position.y=it.p0.y;/* 모바일: 자리가 없으면 조금 작게 다시 찾음 */
       if(gapAt(o.position.x,o.position.y)<0){const x0=o.position.x,y0=o.position.y;let best=null;
-        let alt=null;const XR=MOB?FX:9.4,Ya=MOB?FY0:-4,Yb=MOB?FY1:4,st=MOB?.12:.2,P=gridPts(XR,Ya,Yb,st);/* 가까운 칸부터 검사해 처음 비는 칸에서 멈춤(전체 검사와 같은 자리) */
+        let alt=null;const XR=FX,Ya=FY0,Yb=FY1,st=MOB?.12:.2,P=gridPts(XR,Ya,Yb,st);/* 가까운 칸부터 검사해 처음 비는 칸에서 멈춤(전체 검사와 같은 자리) */
         const ds=P.map((q,n)=>[Math.hypot(q[0]-x0,q[1]-y0),n]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(const [dd,n] of ds){const [x,y]=P[n];if(gapAt(x,y)>=0){best=[dd,x,y];break}if(++Yc%60===0)yield}
         if(!best)for(const [x,y] of P){const gg=gapAt(x,y);if(!alt||gg>alt[0])alt=[gg,x,y];if(++Yc%60===0)yield}
-        if(best){o.position.x=best[1];o.position.y=best[2]}else if(MOB){o.visible=false}else if(alt){o.position.x=alt[1];o.position.y=alt[2]}}
+        if(best){o.position.x=best[1];o.position.y=best[2]}else{o.visible=false}}
       if(o.visible)break}
       it.base=o.position.y;it.gap=+gapAt(o.position.x,o.position.y).toFixed(2);if(mut&&o.visible){const f=pf(o.position.z);placed.push([o.position.x*f,(o.position.y+(g.liftY||0))*f,sc*f])}}}}
 let lastW=innerWidth,lastH=innerHeight,rzT=0;const quick=()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
