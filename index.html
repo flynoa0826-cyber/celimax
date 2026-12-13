@@ -650,11 +650,11 @@ const HERO_N=[[-0.1286,0.8662,0.30],[0.0187,0.8524,0.32],[0.1167,0.8579,0.35],[0
 function heroCp(G,w){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
   const pa=w.geometry.parameters;let hb=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);hb=Math.max(hb,(1-v.y)/2)}
   window.__heroHB=hb;const fb=HERO_FB||hb,sx=G.scale.x,pxf=1457*W/1765,kv=Math.min(1,(1-hb)*H/((1-fb)*pxf)),y0=Math.max(hb,1-(1-fb)*pxf*kv/H),my=fy=>y0+(fy-fb)*pxf*kv/H;/* 공간이 남으면 시안처럼 화면 아래쪽에 붙임 *//* 모양 비율은 유지, 제목 아래 공간이 모자랄 때만 세로로 줄임 */
-  let kx=1;{const sec=document.querySelector('.scene'),el=sec&&sec.querySelector('.hero-sub');if(el&&!MOB){const r=el.getBoundingClientRect(),t0=sec.getBoundingClientRect().top,pt=(r.top-t0)/H,pb=(r.bottom-t0)/H,pl=r.left/W;
-    const ly=[my(.6122),my(.7893)];if(ly[1]>pt-.03&&ly[0]<pb+.03)kx=Math.min(1,(pl-.025-.55)/(.875-.55))}}/* 화면이 가로로 넓어 고리가 오른쪽 소개 문구와 같은 높이에 오면, 경로를 가로로 줄여 문구 왼쪽으로 지나가게 */
-  window.__heroKX=kx;
+  let kx=0;{const sec=document.querySelector('.scene'),el=sec&&sec.querySelector('.hero-sub');if(el&&!MOB){const r=el.getBoundingClientRect(),t0=sec.getBoundingClientRect().top,pt=(r.top-t0)/H,pb=(r.bottom-t0)/H,pl=r.left/W;
+    const ly=[my(.6122),my(.7893)];if(ly[1]>pt-.03&&ly[0]<pb+.03)kx=Math.max(0,.9-pl)}}/* 고리가 오른쪽 소개 문구와 같은 높이에 오면: 고리 모양은 그대로 두고 문구 왼쪽으로 옮김(왼쪽 구간을 그만큼 줄이고, 끝은 그대로 화면 밖으로) */
+  window.__heroKX=kx;const sh=kx,mx2=fx=>fx<=.565?fx*(.565-sh)/.565:fx>.9?fx-sh*Math.max(0,(1.2-fx)/.3):fx-sh,my2=my;
   const ms=.33*W/390;/* 모바일: 같은 모양을 비율 그대로 줄여 제목 아래·소개 문구 위 빈 공간에 배치(고리는 화면 오른쪽) */
-  return HERO_N.map(([fx0,fy,z])=>{const fx=MOB?.65+(fx0*1765-1300)*ms/W:(fx0<=.55?fx0:.55+(fx0-.55)*kx),yy=MOB?hb+.03+(fy-.6122)*1457*ms/H:my(fy),d=V3(fx*2-1,1-yy*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
+  return HERO_N.map(([fx0,fy,z])=>{const fx=MOB?.65+(fx0*1765-1300)*ms/W:mx2(fx0),yy=MOB?hb+.03+(fy-.6122)*1457*ms/H:my2(fy),d=V3(fx*2-1,1-yy*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
     return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t)),m:0}})}
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;const P=splineSamples(g.heroCp(),g.heroTw),{geo,len}=buildRibbon(P);g.rib.geometry.dispose();g.rib.geometry=geo;g.rib.material.userData.u.uNotch.value=.32/len;
     const pf0=z=>CAMZ/(CAMZ-z),pa=geo.attributes.position,obs=[];for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}g.obs=obs;g.og=null;
