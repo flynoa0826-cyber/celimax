@@ -238,13 +238,14 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
-async function boot(sw){
+let RENDERER=null;
+async function boot(sw,beforeStart){
 const nf=()=>new Promise(r=>requestAnimationFrame(()=>r()));/* 장면을 하나 만들 때마다 한 프레임 쉬어 화면이 굳지 않게 */
 const AC=new AbortController(),on=(t,f,o)=>addEventListener(t,f,Object.assign({},typeof o==='object'?o:{},{signal:AC.signal}));let alive=true;
 await document.fonts.load('300 360px Unbounded').catch(()=>{});
 const hdr=document.querySelector('header');
 const canvas=document.getElementById('gl'), wrap=document.getElementById('wrap');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:innerWidth>768,powerPreference:'high-performance'});/* 모바일: 고해상도 화면이므로 MSAA 끔 */
+const renderer=RENDERER||(RENDERER=new THREE.WebGLRenderer({canvas,antialias:innerWidth>768,powerPreference:'high-performance'}));/* PC↔모바일 전환 때도 같은 WebGL을 다시 씀(새로 만들면 1초가량 멈춤) *//* 모바일: 고해상도 화면이므로 MSAA 끔 */
 let DPR=Math.min(devicePixelRatio,innerWidth<=768?1.5:2);renderer.setPixelRatio(DPR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
@@ -821,18 +822,17 @@ collide(){const out=[];for(const g of groups){if(!g.keep)continue;const {r,y0,y1
     for(const it of g.items){if(it.turn)continue;const o=it.o,f=pf(o.position.z),R=o.scale.x*(o.userData.R||1)*f,cx=o.position.x*f,cy=o.position.y*f;let m=1e9;
       for(let i=0;i<pa.count;i+=2){const fr=pf(pa.getZ(i));m=Math.min(m,Math.hypot(cx-pa.getX(i)*fr,cy-pa.getY(i)*fr)-R-HW*fr-(it.amp||0))}res.push({scene:g.i,gap:+m.toFixed(2)})}}return res}};
 
-window.__celiKill=()=>{alive=false;AC.abort();clearTimeout(rzT);plTok++;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}});renderer.dispose();renderer.forceContextLoss()};
+window.__celiKill=()=>{alive=false;AC.abort();clearTimeout(rzT);plTok++;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}});for(const t of [scene.background,scene.environment])if(t&&t.isTexture)t.dispose();renderer.renderLists.dispose()};
 /* 제품 모델이 모두 들어오면 끝남(PC↔모바일 전환 때 새 장면으로 바꾸는 시점) */
 const loaded=()=>new Promise(res=>{const chk=()=>{if(!alive||groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))res();else setTimeout(chk,50)};chk()});
 await loaded();await placing;
-if(sw&&alive){/* 전환: 셰이더를 미리 나눠 컴파일한 뒤 그리기 시작해, 그동안 이전 장면이 멈추지 않게 */try{if(renderer.compileAsync)await renderer.compileAsync(scene,camera)}catch(e){}frame()}
+if(sw&&alive){/* 전환: 셰이더를 미리 나눠 컴파일한 뒤 그리기 시작해, 그동안 이전 장면이 멈추지 않게 */try{if(renderer.compileAsync)await renderer.compileAsync(scene,camera)}catch(e){}if(beforeStart)beforeStart();frame()}
 await nf();await nf()}
 boot();
 /* PC↔모바일 경계(768px)를 넘으면 새로고침 없이 3D 장면만 새로 만들고, 다 그려지면 바꿔 끼움 */
 let bpMob=innerWidth<=768,bpT=0,busy=false;
 addEventListener('resize',()=>{clearTimeout(bpT);bpT=setTimeout(async function go(){const m=innerWidth<=768;if(m===bpMob)return;if(busy){bpT=setTimeout(go,200);return}busy=true;bpMob=m;
-  const old=document.getElementById('gl'),nc=document.createElement('canvas'),kill=window.__celiKill;old.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0';old.id='gl-old';nc.id='gl';nc.style.opacity='0';old.after(nc);
-  await boot(true);kill();old.remove();nc.style.opacity='';busy=false;if((innerWidth<=768)!==bpMob)go()},300)});
+  const kill=window.__celiKill;await boot(true,()=>kill());/* 새 장면이 준비되면 이전 장면을 정리하고 바로 이어서 그림 */busy=false;if((innerWidth<=768)!==bpMob)go()},300)});
 </script>
 <script>addEventListener('scroll',()=>{const h=document.querySelector('.scroll-hint');if(h)h.style.opacity=scrollY>30?0:1},{passive:true});
 {const hd=document.querySelector('header'),mb=document.querySelector('.menu-btn');mb.addEventListener('click',()=>{const o=hd.classList.toggle('open');mb.setAttribute('aria-expanded',o)});
