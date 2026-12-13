@@ -113,6 +113,7 @@ nav{display:flex;gap:40px;font-size:15px;font-weight:500;letter-spacing:-.01em}
 .meta-r h3{margin:0 0 4px;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .meta-r .en{font-size:13px;color:var(--sub);letter-spacing:0;margin-bottom:14px}
 .meta-r h3{max-width:410px}
+@media (min-width:769px){.meta-r,.meta-r h3{width:29vw;max-width:410px}}/* 제품 설명 폭을 화면 폭 비율로: 좁은 창에서 가운데 버튼과 겹치지 않게 */
 .meta-r p{margin:0 0 16px;font-size:15px;color:var(--sub);line-height:1.6}
 .ings{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
 .ings span{font-size:13px;font-weight:600;padding:5px 10px;border-radius:6px;background:rgba(255,255,255,.55);color:var(--ink)}
@@ -251,7 +252,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
 camera.setFocalLength(60); // Noomo와 동일
-const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>SPACING/2,SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 인트로→첫 제품, 제품→제품 모두 같은 간격(이전 인트로→첫 제품 간격의 절반) */
+const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>visH()*1.02,SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 모든 장면 같은 간격: 화면 높이의 1.02배(비율) — 어떤 창 크기에서도 장면끼리 겹치지 않고 같은 리듬 */
 camera.position.set(0,0,CAMZ);
 const visH=()=>2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*CAMZ;
 
@@ -718,7 +719,7 @@ let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=g.hero?heroScale():SC;g.offY=0;g.G.scale.setScalar(g.sc);g.G.position.y=g.y0})}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
+  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');const ppu=h/visH(),mr=document.querySelector('.scene .meta-r'),mL=mr?mr.getBoundingClientRect().left:w-372;groups.forEach(g=>{g.sc=g.keep?Math.min(SC,Math.max(.45,(mL-w/2-24)/(g.platR*ppu))):SC;g.offY=0;g.G.scale.setScalar(g.sc);g.G.position.y=g.y0})/* 받침대가 오른쪽 제품 설명(폭 300+여백)과 겹치지 않을 만큼만 */}heroRebuild();bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
