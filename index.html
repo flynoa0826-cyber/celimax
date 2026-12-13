@@ -692,7 +692,7 @@ let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(lazy==='sw'?30:10):(placeFlakes(),null);lowerFlakes();return pl}
+  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy(10):(placeFlakes(),null);lowerFlakes();return pl}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
