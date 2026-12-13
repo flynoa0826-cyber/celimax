@@ -827,7 +827,9 @@ window.__celiKill=()=>{alive=false;AC.abort();clearTimeout(rzT);plTok++;scene.tr
 /* 제품 모델이 모두 들어오면 끝남(PC↔모바일 전환 때 새 장면으로 바꾸는 시점) */
 const loaded=()=>new Promise(res=>{const chk=()=>{if(!alive||groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))res();else setTimeout(chk,50)};chk()});
 await loaded();mark('loaded');await placing;mark('placed');
-if(sw&&alive){/* 전환: 셰이더를 미리 나눠 컴파일한 뒤 그리기 시작해, 그동안 이전 장면이 멈추지 않게 */try{if(renderer.compileAsync)await renderer.compileAsync(scene,camera)}catch(e){}mark('compiled');if(beforeStart)beforeStart();mark('killed');frame();mark('frame1')}
+if(sw&&alive){/* 전환: 셰이더를 미리 나눠 컴파일한 뒤 그리기 시작해, 그동안 이전 장면이 멈추지 않게 */try{if(renderer.compileAsync)await renderer.compileAsync(scene,camera)}catch(e){}mark('compiled');
+  {const tx=new Set([scene.background,scene.environment]);scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)for(const k in m){const v=m[k];if(v&&v.isTexture)tx.add(v)}});
+   for(const t of tx)if(t&&t.isTexture&&renderer.initTexture){renderer.initTexture(t);await nf()}}mark('uploaded');/* 텍스처를 한 장씩 미리 올려 첫 화면에서 몰리지 않게 */if(beforeStart)beforeStart();mark('killed');frame();mark('frame1')}
 await nf();await nf()}
 boot();
 /* PC↔모바일 경계(768px)를 넘으면 새로고침 없이 3D 장면만 새로 만들고, 다 그려지면 바꿔 끼움 */
