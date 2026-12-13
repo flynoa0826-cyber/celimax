@@ -238,7 +238,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
-{
+async function boot(){
+const AC=new AbortController(),on=(t,f,o)=>addEventListener(t,f,Object.assign({},typeof o==='object'?o:{},{signal:AC.signal}));let alive=true;
 await document.fonts.load('300 360px Unbounded').catch(()=>{});
 const hdr=document.querySelector('header');
 const canvas=document.getElementById('gl'), wrap=document.getElementById('wrap');
@@ -681,14 +682,14 @@ addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
 
 /* ---------- 스크롤(부드럽게) · 리사이즈 · 루프 ---------- */
 let target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
-let SC=1;function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();SC=Math.min(1,camera.aspect/1.78);
+let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();SC=Math.min(1,camera.aspect/1.78);
   const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');sc.forEach((e,i)=>e.style.height=(i==sc.length-1?h:sh)+'px');
   if(MOB){document.querySelectorAll('.view').forEach(v=>v.style.height=h+'px');const vh=visH(),vw=vh*camera.aspect,ty=py=>(h/2-py)*vh/h;
     groups.forEach((g,i)=>{const sec=sc[i],top=sec.getBoundingClientRect().top,rr=el=>{const r=el.getBoundingClientRect();return [r.top-top,r.bottom-top]};
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0});bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();placeFlakes();lowerFlakes()}
+  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();if(lazy)placeFlakesLazy();else placeFlakes();lowerFlakes()}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
@@ -716,8 +717,13 @@ function lowerFlakes(){// 하단: 크기·위치를 불규칙하게(카드 모�
   [x,y]=nudge(cN.l+(cN.r-cN.l)*.35,(WR(pr[pr.length-1]).b+cN.t)/2,.35,1,0);add('dof','fern',x,y,-2.2,.38,3);   // 카드와 숫자 사이 빈 곳, 흐리게
   [x,y]=nudge(n0.r+.05,n0.b-.15,.3,0,-1);add('dof','needle',x,y,-1.8,.32,4);                          // 첫 숫자 칸 아래, 흐리게
   [x,y]=nudge(hw-.9,(WR(document.querySelector('.state')).b+c1.t)/2,.3,-1,0);add('dof','broad',x,y,-2.6,.34,5)}
-function placeFlakes(){const h=innerHeight,w=innerWidth,vh=visH(),pf=z=>CAMZ/(CAMZ-z);
-  document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g)return;const k=vh/h/g.sc,oy=g.offY/g.sc,top=sec.getBoundingClientRect().top,dom=[];
+const GRID={};function gridPts(XR,Ya,Yb,st){const k=[XR,Ya,Yb,st].join();if(GRID[k])return GRID[k];const a=[];for(let x=-XR;x<=XR;x+=st)for(let y=Ya;y<=Yb;y+=st)a.push([x,y]);return GRID[k]=a}
+function placeFlakes(){document.querySelectorAll('.scene').forEach((sec,si)=>placeScene(sec,si))}
+let plTok=0;function placeFlakesLazy(){/* 창 크기 변경 뒤: 보고 있는 장면부터 한 프레임에 한 장면씩 계산해 화면이 멈추지 않게 */
+  const tok=++plTok,secs=[...document.querySelectorAll('.scene')],mid=innerHeight/2,ord=secs.map((e,i)=>{const r=e.getBoundingClientRect();return [Math.abs((r.top+r.bottom)/2-mid),i]}).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
+  const step=()=>{if(tok!==plTok||!alive||!ord.length)return;const i=ord.shift();placeScene(secs[i],i);requestAnimationFrame(step)};requestAnimationFrame(step)}
+function placeScene(sec,si){const h=innerHeight,w=innerWidth,vh=visH(),pf=z=>CAMZ/(CAMZ-z);
+  {const g=groups[si];if(!g)return;const k=vh/h/g.sc,oy=g.offY/g.sc,top=sec.getBoundingClientRect().top,dom=[];
     sec.querySelectorAll('.view > *').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const x0=(r.left-w/2)*k-.2,x1=(r.right-w/2)*k+.2,y0=(h/2-(r.bottom-top))*k-oy-.2,y1=(h/2-(r.top-top))*k-oy+.2;dom.push([x0,x1,y0,y1])});
     const FX=MOB?w/2*k:0,FY0=MOB?-h/2*k-oy:0,FY1=MOB?(h/2-64)*k-oy:0;// 모바일: 화면 밖·헤더 아래로 나가지 않게
     const obs=g.obs;
@@ -732,20 +738,23 @@ function placeFlakes(){const h=innerHeight,w=innerWidth,vh=visH(),pf=z=>CAMZ/(CA
         if(MOB)m=Math.min(m,FX-.08-Math.abs(cx)-R,FY1-cy-R,cy-FY0-R);return m};// 같은 세로줄·가로줄 정렬 금지
       for(const shr of (MOB?[1,.82,.68]:[1])){o.scale.setScalar(it.s0*shr);sc=o.scale.x*(o.userData.R||1)+(it.amp||0);o.visible=true;o.position.x=it.p0.x;o.position.y=it.p0.y;/* 모바일: 자리가 없으면 조금 작게 다시 찾음 */
       if(gapAt(o.position.x,o.position.y)<0){const x0=o.position.x,y0=o.position.y;let best=null;
-        let alt=null;const XR=MOB?FX:9.4,Ya=MOB?FY0:-4,Yb=MOB?FY1:4,st=MOB?.12:.2;for(let x=-XR;x<=XR;x+=st)for(let y=Ya;y<=Yb;y+=st){const gg=gapAt(x,y);if(!alt||gg>alt[0])alt=[gg,x,y];if(gg<0)continue;const dd=Math.hypot(x-x0,y-y0);if(!best||dd<best[0])best=[dd,x,y]}
+        let alt=null;const XR=MOB?FX:9.4,Ya=MOB?FY0:-4,Yb=MOB?FY1:4,st=MOB?.12:.2,P=gridPts(XR,Ya,Yb,st);/* 가까운 칸부터 검사해 처음 비는 칸에서 멈춤(전체 검사와 같은 자리) */
+        const ds=P.map((q,n)=>[Math.hypot(q[0]-x0,q[1]-y0),n]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(const [dd,n] of ds){const [x,y]=P[n];if(gapAt(x,y)>=0){best=[dd,x,y];break}}
+        if(!best)for(const [x,y] of P){const gg=gapAt(x,y);if(!alt||gg>alt[0])alt=[gg,x,y]}
         if(best){o.position.x=best[1];o.position.y=best[2]}else if(MOB){o.visible=false}else if(alt){o.position.x=alt[1];o.position.y=alt[2]}}
       if(o.visible)break}
-      it.base=o.position.y;it.gap=+gapAt(o.position.x,o.position.y).toFixed(2);if(mut&&o.visible){const f=pf(o.position.z);placed.push([o.position.x*f,(o.position.y+(g.liftY||0))*f,sc*f])}}})}
-let lastW=innerWidth,lastH=innerHeight,rzT=0;addEventListener('resize',()=>{if(!MOB)return size();if(innerWidth===lastW&&Math.abs(innerHeight-lastH)<160)return;/* 모바일: 주소창이 접히고 펴질 때마다 다시 계산하지 않음 */clearTimeout(rzT);rzT=setTimeout(()=>{lastW=innerWidth;lastH=innerHeight;size()},180)});addEventListener('scroll',()=>target=scrollY,{passive:true});
+      it.base=o.position.y;it.gap=+gapAt(o.position.x,o.position.y).toFixed(2);if(mut&&o.visible){const f=pf(o.position.z);placed.push([o.position.x*f,(o.position.y+(g.liftY||0))*f,sc*f])}}}}
+let lastW=innerWidth,lastH=innerHeight,rzT=0;const quick=()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+on('resize',()=>{if((innerWidth<=768)!==MOB)return;/* PC↔모바일 전환은 바깥에서 장면을 새로 만듦 */if(MOB&&innerWidth===lastW&&Math.abs(innerHeight-lastH)<160)return;/* 모바일: 주소창이 접히고 펴질 때마다 다시 계산하지 않음 */
+  if(!MOB)quick();/* 크기를 바꾸는 동안은 화면 비율만 바로 맞춤 */clearTimeout(rzT);rzT=setTimeout(()=>{lastW=innerWidth;lastH=innerHeight;size(true)},MOB?180:250)});on('scroll',()=>target=scrollY,{passive:true});
 let mxT=0,tx0=null,ty0=0;
 if(MOB){// 모바일: 손가락으로 좌우로 끌면 제품이 돌고, 놓으면 제자리로
-  addEventListener('touchstart',e=>{const t=e.touches[0];tx0=t.clientX;ty0=t.clientY},{passive:true});
-  addEventListener('touchmove',e=>{if(tx0==null)return;const t=e.touches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;if(Math.abs(dx)>Math.abs(dy))mxT=THREE.MathUtils.clamp(dx/innerWidth*1.6,-.8,.8)},{passive:true});
-  addEventListener('touchend',()=>{tx0=null;mxT=0},{passive:true});addEventListener('touchcancel',()=>{tx0=null;mxT=0},{passive:true});
-  let mw=innerWidth;addEventListener('resize',()=>{if(innerWidth>768)location.reload()});}
-else{addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});addEventListener('resize',()=>{if(innerWidth<=768)location.reload()})}
+  on('touchstart',e=>{const t=e.touches[0];tx0=t.clientX;ty0=t.clientY},{passive:true});
+  on('touchmove',e=>{if(tx0==null)return;const t=e.touches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;if(Math.abs(dx)>Math.abs(dy))mxT=THREE.MathUtils.clamp(dx/innerWidth*1.6,-.8,.8)},{passive:true});
+  on('touchend',()=>{tx0=null;mxT=0},{passive:true});on('touchcancel',()=>{tx0=null;mxT=0},{passive:true});}
+else{on('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5})}
 const clock=new THREE.Clock();const ease=t=>t*t*((1.7+1)*t-1.7);
-let fAcc=0,fN=0;function frame(){const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;ribT.value=T;
+let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;ribT.value=T;
   if(MOB&&T>3){fAcc+=dt;fN++;if(fN>=60){const avg=fAcc/fN;fAcc=0;fN=0;if(avg>.024&&DPR>1){DPR=Math.max(1,DPR-.25);renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight,false)}}}/* 모바일: 프레임이 느리면 해상도를 단계적으로 낮춤 */if(MOB)mx+=(mxT-mx)*Math.min(1,dt*(tx0==null?2.5:10));
   cur+=(target-cur)*Math.min(1,dt*7);hdr.classList.toggle('solid',MOB||cur>bandTop-120);wrap.style.transform=`translate3d(0,${-cur}px,0)`;
   const camY=-cur*visH()/innerHeight;camera.position.y=camY;
@@ -761,7 +770,7 @@ let fAcc=0,fN=0;function frame(){const dt=Math.min(clock.getDelta(),.05),T=clock
     g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show}
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
   for(const f of low.flakes){f.o.visible=lowOn;if(!lowOn)continue;f.o.position.y=f.base+Math.sin(T*.7+f.base)*.1;if(f.dof){if(!f.o.userData.dipy)f.o.rotation.z+=dt*.05*f.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((f.base*7.3%1+1)%1))+f.sd*2+f.base);f.o.material.opacity=.5+.5*pp;f.o.material.color.setScalar(.85+.4*pp)}else f.o.rotation.y=f.ry0+hangAng(f.hg,T)}
-  renderer.render(scene,camera);requestAnimationFrame(frame)}
+  renderer.render(scene,camera);if(alive)requestAnimationFrame(frame)}
 window.__LD&&__LD.seal();size();frame();
 window.__celi={renderer,scene,camera,groups,low,screen(k){// 화면 기준 검사: 현재 카메라로 리본 중심선을 투영 → 12px당 꺾임 최대값, 의도하지 않은 근접(교차 제외)
   const g=groups[k],p=g.rib.geometry.attributes.position,n=p.count/2,W=innerWidth,H=innerHeight;scene.updateMatrixWorld(true);const M=g.rib.matrixWorld,P=[];
@@ -800,7 +809,16 @@ collide(){const out=[];for(const g of groups){if(!g.keep)continue;const {r,y0,y1
   flakeGap(){const pf=z=>CAMZ/(CAMZ-z),res=[];for(const g of groups){const pa=g.rib.geometry.attributes.position;
     for(const it of g.items){if(it.turn)continue;const o=it.o,f=pf(o.position.z),R=o.scale.x*(o.userData.R||1)*f,cx=o.position.x*f,cy=o.position.y*f;let m=1e9;
       for(let i=0;i<pa.count;i+=2){const fr=pf(pa.getZ(i));m=Math.min(m,Math.hypot(cx-pa.getX(i)*fr,cy-pa.getY(i)*fr)-R-HW*fr-(it.amp||0))}res.push({scene:g.i,gap:+m.toFixed(2)})}}return res}};
-}
+
+window.__celiKill=()=>{alive=false;AC.abort();clearTimeout(rzT);plTok++;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}});renderer.dispose();renderer.forceContextLoss()};
+/* 제품 모델이 모두 들어오면 끝남(PC↔모바일 전환 때 새 장면으로 바꾸는 시점) */
+return new Promise(res=>{const chk=()=>{if(!alive)return res();if(groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))requestAnimationFrame(()=>res());else setTimeout(chk,50)};chk()})}
+boot();
+/* PC↔모바일 경계(768px)를 넘으면 새로고침 없이 3D 장면만 새로 만들고, 다 그려지면 바꿔 끼움 */
+let bpMob=innerWidth<=768,bpT=0,busy=false;
+addEventListener('resize',()=>{clearTimeout(bpT);bpT=setTimeout(async function go(){const m=innerWidth<=768;if(m===bpMob)return;if(busy){bpT=setTimeout(go,200);return}busy=true;bpMob=m;
+  const old=document.getElementById('gl'),nc=document.createElement('canvas'),kill=window.__celiKill;old.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0';old.id='gl-old';nc.id='gl';nc.style.opacity='0';old.after(nc);
+  await boot();kill();old.remove();nc.style.opacity='';busy=false;if((innerWidth<=768)!==bpMob)go()},300)});
 </script>
 <script>addEventListener('scroll',()=>{const h=document.querySelector('.scroll-hint');if(h)h.style.opacity=scrollY>30?0:1},{passive:true});
 {const hd=document.querySelector('header'),mb=document.querySelector('.menu-btn');mb.addEventListener('click',()=>{const o=hd.classList.toggle('open');mb.setAttribute('aria-expanded',o)});
