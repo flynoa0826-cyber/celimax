@@ -672,10 +672,11 @@ function heroLine(G,w,pts,mob){const W=innerWidth,H=innerHeight,cam=camera.clone
 const COIL={fx:.845,top:.545,bot:.80,r0:.012,r1:.064,turns:6};
 function coilPts(G,w,mob){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
   const Hb=mob?H:Math.min(H,W/1.78),Wb=mob?W:Hb*1.78,x0=(W-Wb)/2,y0=(H-Hb)/2,sx=G.scale.x,z=.5;let fx=COIL.fx,ft=COIL.top,fb=COIL.bot,k=1,Y=f=>y0+f*Hb,X=f=>W*f;
-  if(!mob){const hs=document.querySelector('.hero-sub');if(hs){const r=hs.getBoundingClientRect(),cx=X(fx),rr=COIL.r1*Wb*1.15;if(r.height&&r.left<cx+rr&&r.right>cx-rr){const lim=(r.top-.025*H-y0)/Hb;if(lim<fb){fb=Math.max(ft+.08,lim);k=(fb-ft)/(COIL.bot-ft)}}}}/* 좁은 창: 소개 문구 위에서 끝나도록 트리 전체를 같은 비율로 작게 */
+  let rpx=COIL.r1*Wb;if(!mob){fb=ft+(COIL.bot-COIL.top)*H/Hb;rpx=COIL.r1*1.78*H;/* 트리 크기는 화면 높이 기준(창 폭이 좁아도 큰 화면과 같은 크기) */
+    const hs=document.querySelector('.hero-sub');if(hs){hs.style.top='';hs.style.bottom='';hs.style.left='';hs.style.right='';const r=hs.getBoundingClientRect(),cx=X(fx),bot=Y(fb)+.015*H;if(r.height&&r.left<cx+rpx*1.1&&r.right>cx-rpx*1.1&&r.top<bot){const pr=hs.offsetParent.getBoundingClientRect(),pa=w.geometry.parameters,P=v=>{const q=w.localToWorld(v).project(cam);return [(q.x+1)/2*W,(1-q.y)/2*H]},wl=P(V3(-pa.width/2,-pa.height/2,0));hs.style.left=Math.max(24,wl[0]+.01*W-pr.left)+'px';hs.style.right='auto';hs.style.top=(wl[1]+.03*H-pr.top)+'px';hs.style.bottom='auto'}}}/* 세로가 긴 창: 트리와 겹치는 소개 문구를 제목(ANSWER.) 아래 왼쪽으로 */
   if(mob){const pa=w.geometry.parameters;let b=0;for(const x of [-pa.width/2,pa.width/2]){const v=w.localToWorld(V3(x,-pa.height/2,0)).project(cam);b=Math.max(b,(1-v.y)/2)}fx=.78;ft=b+.03;fb=b+.25;Y=f=>H*f}/* 모바일: 제목 아래 오른쪽 */
   const at=(px,py)=>{const d=V3(px/W*2-1,1-py/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;return G.worldToLocal(cam.position.clone().addScaledVector(d,t))};
-  const T=at(X(fx),Y(ft)),B=at(X(fx),Y(fb)),R1=(at(X(fx)+(mob?.11:COIL.r1)*W*(mob?1:Wb/W),Y(fb)).x-B.x)*k,R0=R1*COIL.r0/COIL.r1,N=COIL.turns*28,pts=[];
+  const T=at(X(fx),Y(ft)),B=at(X(fx),Y(fb)),R1=at(X(fx)+(mob?.11*W:rpx),Y(fb)).x-B.x,R0=R1*COIL.r0/COIL.r1,N=COIL.turns*28,pts=[];
   for(let i=0;i<=N;i++){const t=i/N,a=t*COIL.turns*Math.PI*2,r=R0+(R1-R0)*Math.pow(t,.85);pts.push({p:V3(T.x+r*Math.sin(a),T.y+(B.y-T.y)*t,T.z+r*Math.cos(a)),m:1,up:V3(0,1,0)})}
   return {pts,top:T.y,T,B,R1,k}}
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;g.rib.visible=false;if(g.rib2)g.rib2.visible=false;/* 가로 2줄 삭제 */
@@ -824,8 +825,7 @@ function coilStep(g,u,te,dt){const c=g.cs;if(!c)return;
   else{c.live=true;const s=coilScr(g),L=g.cT.y-g.cB.y;let tSt=1,tOx=0;
     if(cp.drag===g){tSt=THREE.MathUtils.clamp((cp.y-s.ty)/Math.max(1,s.by-s.ty),.7,1.8);tOx=THREE.MathUtils.clamp((cp.x-s.bx)/s.ppw,-L*.45,L*.45);/* 아래 끝이 커서를 따라옴(최대 1.8배) */
       const a=Math.min(1,dt*20),id=1/Math.max(dt,1e-3);c.v=(tSt-c.st)*a*id;c.vox=(tOx-c.ox)*a*id;c.st+=(tSt-c.st)*a;c.ox+=(tOx-c.ox)*a}
-    else{if(!MOB&&cp.x>-1e3){const h=s.by-s.ty,t=THREE.MathUtils.clamp((cp.y-s.ty)/Math.max(1,h),0,1),rr=s.r*(.19+.81*Math.pow(t,.85)),rg=rr*2.2+40,dx=cp.x-s.bx;
-        if(cp.y>s.ty-30&&cp.y<s.by+50&&Math.abs(dx)<rg)tOx=-Math.sign(dx||1)*(1-Math.abs(dx)/rg)*g.cR*.9}/* 커서가 다가오면 반대쪽으로 밀려남 */
+    else{
       const n=4,h=dt/n;for(let i=0;i<n;i++){c.v+=(110*(tSt-c.st)-6*c.v)*h;c.st+=c.v*h;c.vox+=(60*(tOx-c.ox)-6.5*c.vox)*h;c.ox+=c.vox*h}}}/* 놓으면 용수철처럼 튕기며 제자리로 */
   u.uSt.value=c.st;u.uOx.value=c.ox}
 const heroG=()=>groups.find(g=>g.hero);window.__coil=()=>{const g=heroG();return g&&g.cT?Object.assign(coilScr(g),{st:g.cs.st,ox:g.cs.ox,live:g.cs.live}):null};
