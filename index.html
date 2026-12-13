@@ -659,9 +659,20 @@ function heroCp(G,w){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.pos
     const d=V3(px/W*2-1,1-py/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;
     return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t)),m:0}})}
 const heroScale=()=>{const W=innerWidth,H=innerHeight,u=Math.min(W/1765,H/1457);return u*.6806*1765/(W>=H?W:H)};/* 시안을 그린 화면(1765×1457)에서 제목 크기 비율 그대로 */
-function heroRebuild(){for(const g of groups){if(!g.hero)continue;g.rib.visible=false;g.obs=[];g.og=null;continue;/* 인트로 리본 제거 */const P=splineSamples(g.heroCp(),g.heroTw),{geo,len}=buildRibbon(P);g.rib.geometry.dispose();g.rib.geometry=geo;g.rib.material.userData.u.uNotch.value=.32/len;
-    const pf0=z=>CAMZ/(CAMZ-z),pa=geo.attributes.position,obs=[];for(let i=0;i<pa.count;i+=2){const f=pf0(pa.getZ(i));obs.push([pa.getX(i)*f,pa.getY(i)*f,HW*f+.3])}g.obs=obs;g.og=null;
-    const n=pa.count/2;g.ys=new Float32Array(n);for(let k=0;k<n;k++)g.ys[k]=(pa.getY(2*k)+pa.getY(2*k+1))/2}}
+/* 인트로 리본 2줄(가로): 윗줄은 오른쪽→왼쪽, 아랫줄은 왼쪽→오른쪽으로 그려짐. [가로, 세로] = 16:9 디자인 상자 기준 비율 */
+const HERO_TOP=[[1.15,.095],[.88,.108],[.7,.135],[.45,.145],[.2,.146],[-.15,.146]],HERO_BOT=[[-.15,.788],[.2,.788],[.45,.795],[.6,.8],[.8,.79],[.88,.765],[1.15,.74]];
+function heroLine(G,w,pts,mob){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
+  const Hb=mob?H:Math.min(H,W/1.78),y0=(H-Hb)/2,sx=G.scale.x,z=.5;let map=fy=>y0+fy*Hb;
+  if(mob){const pa=w.geometry.parameters;let t=1,b=0;for(const x of [-pa.width/2,pa.width/2])for(const y of [-pa.height/2,pa.height/2]){const v=w.localToWorld(V3(x,y,0)).project(cam),f=(1-v.y)/2;t=Math.min(t,f);b=Math.max(b,f)}
+    map=fy=>H*(fy<.5?t-.03:b+.04)}/* 모바일: 제목 바로 위·아래 */
+  return pts.map(([fx,fy])=>{const d=V3(fx*2-1,1-map(fy)/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t2=(zw-cam.position.z)/d.z;
+    return {p:G.worldToLocal(cam.position.clone().addScaledVector(d,t2)),m:0}})}
+function heroRebuild(){for(const g of groups){if(!g.hero)continue;const pf0=z=>CAMZ/(CAMZ-z),obs=[];
+    if(!g.rib2){g.rib2=new THREE.Mesh(g.rib.geometry,g.rib.material);g.rib2.frustumCulled=false;g.rib2.renderOrder=3;g.G.add(g.rib2)}
+    g.rib.visible=g.rib2.visible=true;
+    for(const [mesh,pts] of [[g.rib,HERO_BOT],[g.rib2,HERO_TOP]]){const P=splineSamples(heroLine(g.G,g.word,pts,MOB),{amp:7,ph:1.3,sign:1,k:.3}),{geo,len}=buildRibbon(P);const old=mesh.geometry;mesh.geometry=geo;if(old!==g.rib.geometry&&old!==g.rib2.geometry)old.dispose();g.rib.material.userData.u.uNotch.value=.32/len;
+      const pa=geo.attributes.position;for(let k=0;k<pa.count;k+=2){const f=pf0(pa.getZ(k));obs.push([pa.getX(k)*f,pa.getY(k)*f,HW*f+.3])}}
+    g.obs=obs;g.og=null;const pa=g.rib.geometry.attributes.position,n=pa.count/2;g.ys=new Float32Array(n);for(let k=0;k<n;k++)g.ys[k]=(pa.getY(2*k)+pa.getY(2*k+1))/2}}
 /* ---------- 장면 ---------- */
 const groups=[];
 function addScene(i,cfg){const G=new THREE.Group();G.position.y=-SY(i);scene.add(G);
