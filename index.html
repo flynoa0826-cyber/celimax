@@ -238,7 +238,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
-async function boot(){
+async function boot(sw){
+const nf=()=>new Promise(r=>requestAnimationFrame(()=>r()));/* 장면을 하나 만들 때마다 한 프레임 쉬어 화면이 굳지 않게 */
 const AC=new AbortController(),on=(t,f,o)=>addEventListener(t,f,Object.assign({},typeof o==='object'?o:{},{signal:AC.signal}));let alive=true;
 await document.fonts.load('300 360px Unbounded').catch(()=>{});
 const hdr=document.querySelector('header');
@@ -666,17 +667,17 @@ addScene(0,{word:['LISTEN,','RESEARCH,','ANSWER.'],ww:10.5,wy:.2,wx:-.4,
   props:[F('dendrite',1,6.6,1.6,.6,1.25,15,-30,8),F('needle',0,-5.4,2.4,-.4,1.35,-20,25,0),F('broad',0,-6.1,-2.3,1.2,.85,25,15,-10),F('plate',0,2.2,-3.3,.4,.62,-15,-20,20),F('star',0,6.1,-.4,-1,.55,10,40,0),
     BL('fern',-6.4,.3,-7,1.4),BL('dendrite',6.4,3.2,-8,1.6),BL('star',2.6,-3.6,-6,1)],
   rib:{cp:heroRib,tw:{amp:7,ph:2.2,sign:1}},heroRib:true});
-addScene(1,{word:['NONI ENERGY'],ww:14,prod:'noni',ph:3.9,
+await nf();addScene(1,{word:['NONI ENERGY'],ww:14,prod:'noni',ph:3.9,
   props:[F('fern',0,-5.3,1.1,-.4,1.15,10,30,0),F('dendrite',1,6.3,3.95,-.8,.72,-15,-25,10),F('needle',0,-4.6,-2.1,1.4,.7,20,-20,0),F('star',0,5.6,-.2,.2,.55,0,35,0),BL('plate',-2.6,3.4,-7,1.2),BL('fern',6.6,-3,-8,1.6)],
   rib:{mirror:true,cp:prodRib({prof:PROF.noni,wrap:{y0:.2,y1:1.95,turns:-2,tilt:.15,gap:.55,grow:.32},entry:[[-10.5,.4,-.4],[-6,-1.3,-.8],2.6],out:{F:[12.8,1.9,1.1],ang:11,l1:3,l2:4.5}}),tw:{amp:5.5,ph:.6,sign:-1}}});
-addScene(2,{word:['JIWOOGAE'],ww:13,prod:'pad',ph:3.3,pz:-1.0,
+await nf();addScene(2,{word:['JIWOOGAE'],ww:13,prod:'pad',ph:3.3,pz:-1.0,
   props:[F('broad',0,-5.9,1.9,-.6,.95,-10,25,0),F('star',1,5.9,2.1,-.6,.85,15,-30,0),F('dendrite',0,-4.4,-2.1,.6,.7,20,20,10),BL('needle',3,3.6,-7,1.3),BL('dendrite',-3.5,-3.4,-6.5,1.1)],
   rib:{cp:prodRib({prof:PROF.pad,cz:-1.0,wrap:{y0:.5,y1:1.5,turns:-1,tilt:.15,gap:.5,grow:.3},entry:[[-10.5,-.6,-.6],[-6.5,-1.6,-1.6],2.8],...(MOB?{out:{F:[12.8,1.6,1.1],ang:10,l1:3,l2:4.5}}:{wave:{A:[3.5,-.4,-.9],l1:2.0,d2:[-1.6,-.05,-1.1],len:2.7,amp:.42,cyc:1.25,z1:.7}})}),tw:{amp:8,ph:1.3,sign:1},sway:!MOB}});// 모바일: 화면 끝에서 꺾여 보이는 물결 대신 완만하게 빠져나감
-addScene(3,{word:['BRIGHTENING'],ww:14.5,prod:'txa',ph:3.9,
+await nf();addScene(3,{word:['BRIGHTENING'],ww:14.5,prod:'txa',ph:3.9,
   props:[F('needle',1,-5.6,1.9,-.3,1,-15,30,0),F('plate',0,5.9,1.7,-.8,.75,10,-25,0),F('fern',0,-5.2,-2.0,1,.75,20,15,-10),BL('star',-1.8,3.5,-7,1.1),BL('broad',6.6,-3.2,-8,1.5)],
   rib:{mirror:true,cp:prodRib({prof:PROF.txa,wrap:{y0:.3,y1:1.62,turns:-2,tilt:.15,gap:.55,grow:.32},entry:[[-10.5,1.9,-.4],[-6,-1.4,-.8],2.6],out:{F:[12.8,2.1,1.1],ang:13,l1:3,l2:4.5,roll:180}}),tw:{amp:6,ph:3.1,sign:-1}}});
 if(MOB)queueMicrotask(()=>scene.traverse(o=>{if(o.isMesh)mobM(o.material)}));
-addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
+await nf();addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
   props:[F('dendrite',0,-5.6,1.6,-.4,1.1,10,25,0),F('fern',1,5.4,2.4,-.6,.8,-10,-30,0),F('broad',0,5.4,-.6,1,.65,20,-15,10),BL('needle',3.8,-3,-7,1.3),BL('plate',-2.4,3.6,-8,1.4)],
   rib:{cp:prodRib({prof:PROF.tube,wrap:{y0:.55,y1:2.35,turns:-2.125,tilt:.1,gap:.16},entry:[[-10.8,-1.55,-.2],[-6,-1.6,-.5],2.2],out:{F:[12.8,2.6,1.1],ang:9,l1:3.6,l2:5.5,mk:.85}}),tw:{amp:9,ph:4.4,sign:1}}});
 
@@ -689,7 +690,7 @@ let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
       const wT=ty(pT),wB=ty(pB),[y0,y1]=g.span;g.sc=Math.min(.85,(wT-wB)/(y1-y0),vw*.86/(2*g.platR));g.offY=(wT+wB)/2-g.sc*(y0+y1)/2;
       g.G.scale.setScalar(g.sc);g.G.position.y=g.y0+g.offY})}
-  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();if(lazy)placeFlakesLazy();else placeFlakes();lowerFlakes()}
+  else{document.querySelectorAll('.view').forEach(v=>v.style.height='');groups.forEach(g=>{g.sc=SC;g.offY=0;g.G.scale.setScalar(SC);g.G.position.y=g.y0})}bandTop=document.querySelector('.band').offsetTop;document.body.style.height=wrap.offsetHeight+'px';liftProducts();const pl=lazy?placeFlakesLazy():(placeFlakes(),null);lowerFlakes();return pl}
 function liftProducts(){// 두꺼워진 받침대가 'View Product' 버튼에 닿는 화면에서만, 닿지 않을 만큼 제품·판을 살짝 올림
   const cam=camera.clone(),W=innerWidth,H=innerHeight;
   document.querySelectorAll('.scene').forEach((sec,si)=>{const g=groups[si];if(!g||!g.keep)return;const top=sec.getBoundingClientRect().top,b=sec.querySelector('.cta');g.liftY=0;if(!b)return;const r=b.getBoundingClientRect(),R=[r.left-12,r.right+12,r.top-top-12,r.bottom-top+12];
@@ -730,8 +731,8 @@ const GRID={};function gridPts(XR,Ya,Yb,st){const k=[XR,Ya,Yb,st].join();if(GRID
 function placeFlakes(){document.querySelectorAll('.scene').forEach((sec,si)=>{for(const _ of placeScene(sec,si));})}
 let plTok=0;function placeFlakesLazy(){/* 창 크기 변경 뒤: 보고 있는 장면부터 한 프레임에 한 장면씩 계산해 화면이 멈추지 않게 */
   const tok=++plTok,secs=[...document.querySelectorAll('.scene')],mid=innerHeight/2,ord=secs.map((e,i)=>{const r=e.getBoundingClientRect();return [Math.abs((r.top+r.bottom)/2-mid),i]}).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
-  let it=null;const step=()=>{if(tok!==plTok||!alive)return;const t0=performance.now();/* 한 프레임에 약 10ms만 계산하고 다음 프레임으로 넘김 */
-    while(performance.now()-t0<10){if(!it){if(!ord.length)return;const i=ord.shift();it=placeScene(secs[i],i)}if(it.next().done)it=null}requestAnimationFrame(step)};requestAnimationFrame(step)}
+  return new Promise(done=>{let it=null;const step=()=>{if(tok!==plTok||!alive)return done();const t0=performance.now();/* 한 프레임에 약 10ms만 계산하고 다음 프레임으로 넘김 */
+    while(performance.now()-t0<10){if(!it){if(!ord.length)return done();const i=ord.shift();it=placeScene(secs[i],i)}if(it.next().done)it=null}requestAnimationFrame(step)};requestAnimationFrame(step)})}
 function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH(),pf=z=>CAMZ/(CAMZ-z);
   {const g=groups[si];if(!g)return;const k=vh/h/g.sc,oy=g.offY/g.sc,top=sec.getBoundingClientRect().top,dom=[];
     sec.querySelectorAll('.view > *').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const x0=(r.left-w/2)*k-.2,x1=(r.right-w/2)*k+.2,y0=(h/2-(r.bottom-top))*k-oy-.2,y1=(h/2-(r.top-top))*k-oy+.2;dom.push([x0,x1,y0,y1])});
@@ -781,7 +782,7 @@ let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDel
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
   for(const f of low.flakes){f.o.visible=lowOn;if(!lowOn)continue;f.o.position.y=f.base+Math.sin(T*.7+f.base)*.1;if(f.dof){if(!f.o.userData.dipy)f.o.rotation.z+=dt*.05*f.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((f.base*7.3%1+1)%1))+f.sd*2+f.base);f.o.material.opacity=.5+.5*pp;f.o.material.color.setScalar(.85+.4*pp)}else f.o.rotation.y=f.ry0+hangAng(f.hg,T)}
   renderer.render(scene,camera);if(alive)requestAnimationFrame(frame)}
-window.__LD&&__LD.seal();size();frame();
+window.__LD&&__LD.seal();const placing=size(!!sw);frame();
 window.__celi={renderer,scene,camera,groups,low,screen(k){// 화면 기준 검사: 현재 카메라로 리본 중심선을 투영 → 12px당 꺾임 최대값, 의도하지 않은 근접(교차 제외)
   const g=groups[k],p=g.rib.geometry.attributes.position,n=p.count/2,W=innerWidth,H=innerHeight;scene.updateMatrixWorld(true);const M=g.rib.matrixWorld,P=[];
   for(let i=0;i<n;i++){const v=new THREE.Vector3((p.getX(2*i)+p.getX(2*i+1))/2,(p.getY(2*i)+p.getY(2*i+1))/2,(p.getZ(2*i)+p.getZ(2*i+1))/2).applyMatrix4(M),w=new THREE.Vector3(p.getX(2*i),p.getY(2*i),p.getZ(2*i)).applyMatrix4(M).project(camera),u=v.clone().project(camera);
@@ -822,13 +823,13 @@ collide(){const out=[];for(const g of groups){if(!g.keep)continue;const {r,y0,y1
 
 window.__celiKill=()=>{alive=false;AC.abort();clearTimeout(rzT);plTok++;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}});renderer.dispose();renderer.forceContextLoss()};
 /* 제품 모델이 모두 들어오면 끝남(PC↔모바일 전환 때 새 장면으로 바꾸는 시점) */
-return new Promise(res=>{const chk=()=>{if(!alive)return res();if(groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))requestAnimationFrame(()=>res());else setTimeout(chk,50)};chk()})}
+await placing;return new Promise(res=>{const chk=()=>{if(!alive)return res();if(groups.every(g=>g.items.every(it=>!it.turn||it.o.children.length)))requestAnimationFrame(()=>res());else setTimeout(chk,50)};chk()})}
 boot();
 /* PC↔모바일 경계(768px)를 넘으면 새로고침 없이 3D 장면만 새로 만들고, 다 그려지면 바꿔 끼움 */
 let bpMob=innerWidth<=768,bpT=0,busy=false;
 addEventListener('resize',()=>{clearTimeout(bpT);bpT=setTimeout(async function go(){const m=innerWidth<=768;if(m===bpMob)return;if(busy){bpT=setTimeout(go,200);return}busy=true;bpMob=m;
   const old=document.getElementById('gl'),nc=document.createElement('canvas'),kill=window.__celiKill;old.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0';old.id='gl-old';nc.id='gl';nc.style.opacity='0';old.after(nc);
-  await boot();kill();old.remove();nc.style.opacity='';busy=false;if((innerWidth<=768)!==bpMob)go()},300)});
+  await boot(true);kill();old.remove();nc.style.opacity='';busy=false;if((innerWidth<=768)!==bpMob)go()},300)});
 </script>
 <script>addEventListener('scroll',()=>{const h=document.querySelector('.scroll-hint');if(h)h.style.opacity=scrollY>30?0:1},{passive:true});
 {const hd=document.querySelector('header'),mb=document.querySelector('.menu-btn');mb.addEventListener('click',()=>{const o=hd.classList.toggle('open');mb.setAttribute('aria-expanded',o)});
