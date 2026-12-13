@@ -252,7 +252,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
 camera.setFocalLength(60); // Noomo와 동일
-const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,GAP=i=>SPACING/2*SCB(),SCB=()=>{const a=innerWidth/innerHeight;return a>1.78?1.78/a:Math.min(1,a)},SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 모든 장면 같은 간격: 화면 높이의 1.02배(비율) — 어떤 창 크기에서도 장면끼리 겹치지 않고 같은 리듬 */
+const MOB=innerWidth<=768,CAMZ=24, SPACING=MOB?16:14,/* PC: 장면 간격 = 16:9 디자인 상자 높이의 1.2배(앞 장면 버튼과 다음 제목 사이에 빈 공간), 모바일: 원래 값 */GAP=i=>MOB?SPACING:1.2*Math.min(innerHeight,innerWidth/1.78)*visH()/innerHeight,SCB=()=>{const a=innerWidth/innerHeight;return a>1.78?1.78/a:Math.min(1,a)},SY=i=>{let y=0;for(let k=1;k<=i;k++)y+=GAP(k);return y};/* 모든 장면 같은 간격: 화면 높이의 1.02배(비율) — 어떤 창 크기에서도 장면끼리 겹치지 않고 같은 리듬 */
 camera.position.set(0,0,CAMZ);
 const visH=()=>2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*CAMZ;
 
@@ -713,7 +713,7 @@ await nf();addScene(4,{word:['RETINAL'],ww:12.5,prod:'tube',ph:4.2,
 /* ---------- 스크롤(부드럽게) · 리사이즈 · 루프 ---------- */
 let target=0,cur=0,mx=0,my=0,show=0,bandTop=1e9;
 let SC=1;function size(lazy){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setFocalLength(60);camera.updateProjectionMatrix();groups.forEach(g=>{g.y0=-SY(g.i)});SC=SCB();/* 16:9 디자인 상자 기준: 넓은 창은 높이에, 좁은 창은 폭에 맞춰 같은 비율로 *//* 카메라는 가로 시야가 고정(가로가 더 긴 창) → 세로로 더 긴 창에서만 비율만큼 축소 */
-  const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');sc.forEach((e,i)=>e.style.height=(i==sc.length-1?h:GAP(i+1)/visH()*h)+'px');
+  const sh=SPACING/visH()*h,sc=document.querySelectorAll('.scene');const HbS=Math.min(h,w/1.78);sc.forEach((e,i)=>e.style.height=(i==sc.length-1?(MOB?h:(h+HbS)/2+.2*HbS):GAP(i+1)/visH()*h)+'px');/* 마지막 제품 뒤에도 같은 빈 공간 */
   if(MOB){document.querySelectorAll('.view').forEach(v=>{v.style.height=h+'px';v.style.top=''});const vh=visH(),vw=vh*camera.aspect,ty=py=>(h/2-py)*vh/h;
     groups.forEach((g,i)=>{const sec=sc[i],top=sec.getBoundingClientRect().top,rr=el=>{const r=el.getBoundingClientRect();return [r.top-top,r.bottom-top]};
       const pT=g.keep?rr(sec.querySelector('.meta-l'))[1]+14:64+10,pB=(g.keep?rr(sec.querySelector('.meta-r'))[0]:rr(sec.querySelector('.hero-sub'))[0])-14;
