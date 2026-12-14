@@ -35,7 +35,7 @@ var A={},J={},sealed=false,done=false,ready=false,t0=performance.now();
 function key(u){var m=String(u).match(/models\/([^?#]+)/);return m?m[1]:null}
 function reg(k){if(!A[k])A[k]={tot:SIZE[k]||100000,got:0,ok:false};return A[k]}
 function fin(k){var a=reg(k);a.got=a.tot;a.ok=true}
-for(var k0 in SIZE)reg(k0);/* 받을 파일 전체를 처음부터 합계에 넣어 퍼센트가 뒤로 가지 않게 */
+/* 실제로 요청된 파일만 합계에 넣음(모바일·PC가 받는 파일이 다름). 표시 숫자는 줄어들지 않음 */
 try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var m=e.name.match(/three@[^/]+\/.*\/([^/?#]+\.js)/);if(m&&JSZ[m[1]])J[m[1]]=1})}).observe({type:'resource',buffered:true})}catch(e){}
 var F=window.fetch;window.fetch=function(u,o){var k=key(u&&u.url||u);var p=F.apply(this,arguments);if(!k)return p;reg(k);
  return p.then(function(r){if(!r.body||!window.ReadableStream){r.clone().arrayBuffer().then(function(){fin(k)},function(){fin(k)});return r}
