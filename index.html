@@ -988,11 +988,11 @@ function coilStep(g,u,te,dt){const c=g.cs;if(!c)return;
 const heroG=()=>groups.find(g=>g.hero);window.__coil=()=>{const g=heroG();return g&&g.cT?Object.assign(coilScr(g),{st:g.cs.st,live:g.cs.live}):null};
 const clock=new THREE.Clock();const ease=t=>t*t*((1.7+1)*t-1.7);
 /* ---------- 리본 끝 금박 조각: 그려지며 늘어나는 리본 끝에서 작은 직사각형 금박이 뒤집히며 흩날림 ---------- */
-const SPK_MAX=MOB?30:60;
+const SPK_MAX=MOB?120:240;
 const foilTex=(()=>{const S=64,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.fillStyle='#b8902e';x.fillRect(0,0,S,S);
   for(let k=0;k<900;k++){const v=Math.random();x.fillStyle=v<.5?`rgba(255,232,150,${.25+.5*Math.random()})`:`rgba(110,80,20,${.2+.4*Math.random()})`;x.fillRect(Math.random()*S,Math.random()*S,1+Math.random()*1.5,1)}/* 금박의 미세한 결 */
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
-const foilMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color(1,.86,.5),map:foilTex,metalness:1,roughness:.26,envMap:envProd,envMapIntensity:2.2,emissive:new THREE.Color(.16,.11,.03),side:THREE.DoubleSide,depthTest:false,depthWrite:false});/* 리본 앞에 보이도록 맨 위에 그림 */mobM(foilMat);
+const foilMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color(1,.86,.5),map:foilTex,metalness:1,roughness:.26,envMap:envProd,envMapIntensity:2.2,emissive:new THREE.Color(.16,.11,.03),side:THREE.DoubleSide,depthWrite:false});/* 제품·리본 뒤로 가면 가려짐(앞뒤 관계 유지) */mobM(foilMat);
 const foilGeo=new THREE.PlaneGeometry(1,1);
 const _fq=new THREE.Quaternion(),_fe=new THREE.Euler(),_fm=new THREE.Matrix4(),_fs=new THREE.Vector3(),_fp=new THREE.Vector3(),_fw=new THREE.Vector3();
 function spkInit(o){const ga=o.geometry&&o.geometry.attributes;if(!ga||!ga.lr||!ga.position)return null;const n=ga.position.count>>1,C=new Float32Array(n*3),L=new Float32Array(n);
@@ -1009,18 +1009,23 @@ function spkStep(o,show,dt,coil){if(!o||!o.visible)return;let S=o.userData.spk;i
   /* 화면 1px이 리본 좌표로 얼마인지(조각 크기를 화면 비율로 정함) */
   o.updateWorldMatrix(true,false);_fp.set(tip[0],tip[1],tip[2]).applyMatrix4(o.matrixWorld);o.matrixWorld.decompose(_fw,_fq,_fs);
   const dist=Math.max(1,camera.position.distanceTo(_fp)),vh=RHcur||innerHeight,ppx=2*dist*Math.tan(camera.fov*Math.PI/360)/vh/Math.max(1e-6,_fs.x),Wd=innerWidth;
-  const on=coil||(show>.02&&show<.995);let rate=0;if(on){rate=grow?Math.min(MOB?30:60,sp*5):0;rate+=1}/* 늘어나는 속도만큼 + 멈춰 있을 때 가끔 */
+  /* 리본 면 바로 앞(카메라 쪽)에서 생기게: 리본 자체에는 가려지지 않고, 제품 뒤를 지날 때는 제품에 가려짐 */
+  _fw.copy(camera.position);o.worldToLocal(_fw);const cdx=_fw.x-tip[0],cdy=_fw.y-tip[1],cdz=_fw.z-tip[2],cl=Math.hypot(cdx,cdy,cdz)||1,cd=[cdx/cl,cdy/cl,cdz/cl],off=10*ppx;
+  const on=coil||(show>.02&&show<.995);let rate=0;if(on){rate=grow?Math.min(MOB?160:320,sp*22):0;rate+=MOB?3:5}/* 늘어나는 속도만큼 많이 + 멈춰 있을 때 조금씩 */
+  const prev=S.prev||tip;S.prev=tip;const tv=dt>0?[(tip[0]-prev[0])/dt,(tip[1]-prev[1])/dt,(tip[2]-prev[2])/dt]:[0,0,0];
   S.acc+=rate*dt;let k=0;
   while(S.acc>=1){S.acc-=1;for(;k<SPK_MAX;k++)if(S.A[k]<=0)break;if(k>=SPK_MAX)break;
-    const r=()=>Math.random()*2-1,j=k*3,lp=Wd*(MOB?.0103+Math.random()*.0154:.004+Math.random()*.0065),asp=1.3+Math.random()*.9;/* 긴 변: PC 화면 폭의 0.4~1.05%, 모바일 1~2.6% */
-    S.Z[k*2]=lp*ppx;S.Z[k*2+1]=lp/asp*ppx;const sp0=(MOB?40:70)*ppx;
-    S.P[j]=tip[0]+r()*6*ppx;S.P[j+1]=tip[1]+r()*6*ppx;S.P[j+2]=tip[2]+r()*6*ppx;S.V[j]=r()*sp0;S.V[j+1]=r()*sp0*.6+sp0*.3;S.V[j+2]=r()*sp0;
-    S.R[j]=Math.random()*6.28;S.R[j+1]=Math.random()*6.28;S.R[j+2]=Math.random()*6.28;S.W[j]=r()*7;S.W[j+1]=r()*9;S.W[j+2]=r()*4;S.D[k]=1.2+Math.random()*.8;S.A[k]=1}
-  const g=-(MOB?55:90)*ppx;
+    const r=()=>Math.random()*2-1,j=k*3,u=Math.random(),lp=Wd*(MOB?.005+u*u*.0085:.0021+u*u*.0034),asp=1.25+Math.random()*1.1;/* 긴 변: PC 화면 폭의 0.2~0.55%(1920 기준 4~10px), 모바일 2~5px — 작은 조각이 많고 큰 조각은 드물게 */
+    S.Z[k*2]=lp*ppx;S.Z[k*2+1]=lp/asp*ppx;const sp0=(MOB?60:110)*ppx*(.35+Math.random()),f=Math.random();/* 이번 프레임에 리본 끝이 지나간 구간 위에 고르게 */
+    const bx=prev[0]+(tip[0]-prev[0])*f,by=prev[1]+(tip[1]-prev[1])*f,bz=prev[2]+(tip[2]-prev[2])*f;
+    S.P[j]=bx+cd[0]*off+r()*4*ppx;S.P[j+1]=by+cd[1]*off+r()*4*ppx;S.P[j+2]=bz+cd[2]*off+r()*4*ppx;
+    S.V[j]=r()*sp0+tv[0]*.25;S.V[j+1]=r()*sp0*.7+sp0*.35+tv[1]*.25;S.V[j+2]=r()*sp0+tv[2]*.25;/* 리본이 지나가는 방향으로 흩뿌려짐 */
+    S.R[j]=Math.random()*6.28;S.R[j+1]=Math.random()*6.28;S.R[j+2]=Math.random()*6.28;S.W[j]=r()*10;S.W[j+1]=r()*13;S.W[j+2]=r()*5;S.D[k]=1.4+Math.random()*1.3;S.A[k]=1}
+  const g=-(MOB?160:260)*ppx,term=(MOB?55:85)*ppx,dr=Math.exp(-2.6*dt);/* 금박처럼: 처음엔 흩어지고, 공기 저항으로 곧 느려져 팔랑이며 떨어짐 */
   for(let i=0;i<SPK_MAX;i++){const a=S.A[i];if(a<=0)continue;const j=i*3,na=a-dt/S.D[i];S.A[i]=na>0?na:0;
-    S.V[j+1]+=g*dt;S.V[j+1]*=.97;S.V[j]*=.975;S.V[j+2]*=.975;const sw=Math.sin((1-na)*9+i)*12*ppx;/* 좌우로 살짝 흔들리며 떨어짐 */
-    S.P[j]+=S.V[j]*dt+sw*dt;S.P[j+1]+=S.V[j+1]*dt;S.P[j+2]+=S.V[j+2]*dt;S.R[j]+=S.W[j]*dt;S.R[j+1]+=S.W[j+1]*dt;S.R[j+2]+=S.W[j+2]*dt;
-    const sc=na<=0?0:Math.min(1,na/.25)*Math.min(1,(1-na)/.06+.3);_fe.set(S.R[j],S.R[j+1],S.R[j+2]);_fq.setFromEuler(_fe);_fp.set(S.P[j],S.P[j+1],S.P[j+2]);_fs.set(S.Z[i*2]*sc,S.Z[i*2+1]*sc,1);_fm.compose(_fp,_fq,_fs);S.im.setMatrixAt(i,_fm)}
+    S.V[j]*=dr;S.V[j+2]*=dr;S.V[j+1]=Math.max(-term,(S.V[j+1]+g*dt)*dr);const fl=Math.sin(S.R[j]*1.0)*Math.cos(S.R[j+1]*.7);/* 뒤집히는 각도에 따라 옆으로 미끄러짐 */
+    const sw=fl*28*ppx;S.P[j]+=S.V[j]*dt+sw*dt;S.P[j+2]+=fl*10*ppx*dt;S.P[j+1]+=S.V[j+1]*dt;S.P[j+2]+=S.V[j+2]*dt;S.R[j]+=S.W[j]*dt;S.R[j+1]+=S.W[j+1]*dt;S.R[j+2]+=S.W[j+2]*dt;
+    const sc=na<=0?0:Math.min(1,na/.3)*Math.min(1,(1-na)/.04+.5);_fe.set(S.R[j],S.R[j+1],S.R[j+2]);_fq.setFromEuler(_fe);_fp.set(S.P[j],S.P[j+1],S.P[j+2]);_fs.set(S.Z[i*2]*sc,S.Z[i*2+1]*sc,1);_fm.compose(_fp,_fq,_fs);S.im.setMatrixAt(i,_fm)}
   S.im.instanceMatrix.needsUpdate=true}
 let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;ribT.value=T;
   if(MOB&&T>3){fAcc+=dt;fN++;if(fN>=60){const avg=fAcc/fN;fAcc=0;fN=0;if(avg>.024&&DPR>1){DPR=Math.max(1,DPR-.25);renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,RHcur||innerHeight,false)}}}/* 모바일: 프레임이 느리면 해상도를 단계적으로 낮춤 */if(MOB)mx+=(mxT-mx)*Math.min(1,dt*(tx0==null?2.5:10));
