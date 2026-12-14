@@ -45,9 +45,11 @@ var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
 if(D&&D.set)Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(v){var k=key(v);if(k){reg(k);var e=this,f=function(){fin(k);e.removeEventListener('load',f);e.removeEventListener('error',f)};e.addEventListener('load',f);e.addEventListener('error',f)}D.set.call(this,v)}});
 window.__LD={seal:function(){sealed=true}};
 function target(){var tot=0,got=0,all=true;for(var k in A){tot+=A[k].tot;got+=A[k].got;if(!A[k].ok)all=false}
- for(var j in JSZ){tot+=JSZ[j];if(J[j]||sealed)got+=JSZ[j]}/* 라이브러리는 받기가 끝난 파일만 셈 */
+ for(var j in JSZ){tot+=JSZ[j];if(J[j]||sealed)got+=JSZ[j];}/* 라이브러리는 받기가 끝난 파일만 셈 */
  if(all&&sealed){if(!ready){ready=1;requestAnimationFrame(function(){requestAnimationFrame(function(){ready=2})})}if(ready===2){done=true;return 100}}
- return Math.min(97,Math.floor(97*got/tot))}
+ var ex=0,mb=innerWidth<=768;for(var q in SIZE)if(!(mb&&/^flake_s\d/.test(q)))ex+=SIZE[q];for(var q2 in JSZ)ex+=JSZ[q2];tot=Math.max(tot,ex);/* 받을 파일 전체 크기를 처음부터 분모로 둠(모바일은 PC 전용 파일 제외) → 숫자가 고르게 오름 */
+ var el=performance.now()-t0,e=Math.min(1,el/800),fake=10*(1-(1-e)*(1-e)),fr=got/tot;/* 처음 0.8초: 0→10%를 먼저 보여 줌(멈춰 보이지 않게), 그 뒤는 실제 받은 양을 10% 위에 이어 표시 */
+ return Math.min(97,Math.floor(Math.max(fake,fr>0||el>=800?10+87*fr:0)))}
 var shown=0,el,ring,num,C=0,timer;
 function digits(v){var s=String(v),h='';for(var i=0;i<s.length;i++)h+='<span class="d"><b>'+s[i]+'</b></span>';return h}
 function setNum(v){var s=String(v),ds=num.querySelectorAll('.d');
@@ -61,9 +63,9 @@ function tick(){var t=target();if(t>shown){shown=Math.min(t,shown+Math.max(1,Mat
 var shownOnce=false;
 function show(){shownOnce=true;document.documentElement.style.overflow='hidden'}
 function hide(){el.classList.add('off');document.documentElement.style.overflow='';setTimeout(function(){el.remove()},450)}
-document.addEventListener('DOMContentLoaded',function(){el=document.getElementById('ld');ring=el.querySelector('.pr');num=el.querySelector('.num');
+window.__ldInit=function(){if(el)return;el=document.getElementById('ld');if(!el)return;/* 로딩 화면이 그려지는 즉시 시작(3D 코드를 다 받을 때까지 기다리지 않음) */ring=el.querySelector('.pr');num=el.querySelector('.num');
  var r=ring.r.baseVal.value;C=2*Math.PI*r;ring.style.strokeDasharray=C;ring.style.strokeDashoffset=C;draw();
- show();timer=setInterval(tick,120)});
+ show();timer=setInterval(tick,120)};document.addEventListener('DOMContentLoaded',window.__ldInit);
 })();
 </script>
 <title>celimax renewal WebGL concept</title>
@@ -85,7 +87,7 @@ a{color:inherit;text-decoration:none}
 </style>
 </head>
 <body>
-<div id="ld" role="progressbar" aria-label="Loading"><div class="ring"><svg viewBox="0 0 144 144" aria-hidden="true"><circle class="tr" cx="72" cy="72" r="70.2"/><circle class="pr" cx="72" cy="72" r="70.2"/></svg><div class="num"><span class="v"><span class="d"><b>0</b></span><i>%</i></span></div></div><div class="ld-logo">celimax</div></div>
+<div id="ld" role="progressbar" aria-label="Loading"><div class="ring"><svg viewBox="0 0 144 144" aria-hidden="true"><circle class="tr" cx="72" cy="72" r="70.2"/><circle class="pr" cx="72" cy="72" r="70.2"/></svg><div class="num"><span class="v"><span class="d"><b>0</b></span><i>%</i></span></div></div><div class="ld-logo">celimax</div></div><script>__ldInit()</script>
 <canvas id="gl"></canvas>
 
 <style>
@@ -273,7 +275,8 @@ const half=c=>{if(!MOB)return c;const d=document.createElement('canvas');d.width
 function bgTex(){const c=document.createElement('canvas');c.width=2048;c.height=1280;const x=c.getContext('2d');
   x.fillStyle='#cad6ec';x.fillRect(0,0,2048,1280);
   const g0=x.createLinearGradient(0,0,2048,1280);g0.addColorStop(0,'rgba(236,240,250,.55)');g0.addColorStop(.5,'rgba(236,240,250,0)');x.fillStyle=g0;x.fillRect(0,0,2048,1280);
-  soft(x,2048,1280,90,y=>[[1420,430,520,120,'rgba(246,206,224,.85)'],[300,1030,300,90,'rgba(246,200,222,.75)'],[1700,1050,260,80,'rgba(240,214,230,.5)']].forEach(([cx,cy,rx,ry,col])=>{y.fillStyle=col;y.beginPath();y.ellipse(cx,cy,rx,ry,-.18,0,Math.PI*2);y.fill()}));
+  const pink=y=>[[1420,430,520,120,'rgba(246,206,224,.85)'],[300,1030,300,90,'rgba(246,200,222,.75)'],[1700,1050,260,80,'rgba(240,214,230,.5)']].forEach(([cx,cy,rx,ry,col])=>{y.fillStyle=col;y.beginPath();y.ellipse(cx,cy,rx,ry,-.18,0,Math.PI*2);y.fill()});
+  if(MOB)pink(x);else soft(x,2048,1280,90,pink);/* 모바일: 흐림 없이 둥근 모양(아이폰과 같게) */
   const t=new THREE.CanvasTexture(half(c));t.colorSpace=THREE.SRGBColorSpace;return t}
 scene.background=bgTex();
 
@@ -945,6 +948,8 @@ function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH()
       for(const X of [bb.min.x,bb.max.x])for(const Y of [bb.min.y,bb.max.y])for(const Z of [bb.min.z,bb.max.z]){const v=V3(X,Y,Z).applyMatrix4(w.matrix),ff=pf(v.z);x0=Math.min(x0,v.x*ff);x1=Math.max(x1,v.x*ff);y0=Math.min(y0,v.y*ff);y1=Math.max(y1,v.y*ff)}
       dom.push([x0-.25,x1+.25,y0-.2,y1+.2])}
     if(g.orn&&!MOB)for(const it of g.orn){if(!it.piv.visible)continue;const f=pf(it.c.z),r=it.R*1.35,e=it.R*(it.o.userData.ext||1.05);dom.push([(it.c.x-r)*f-.2,(it.c.x+r)*f+.2,(it.c.y-e)*f-.25,1e3])}/* 눈 결정이 오너먼트·줄과 겹치지 않게 아래로 */
+    const MF=MOB&&si===0?{F:[null,[.205,.52],[.45,.70]],D:[[.87,.19],[.77,.65]]}:null,MC={F:0,D:0};/* 모바일 인트로: 트리가 있는 오른쪽에 몰리지 않게 왼쪽·가운데로 나눠 둠(화면 비율) */
+    if(MF)for(const it of g.items){if(it.turn||!(it.flake||it.dof))continue;const K=it.flake?'F':'D',t=MF[K][MC[K]++];if(!t)continue;const f=pf(it.p0.z);it.p0.x=(t[0]*w-w/2)*k/f;it.p0.y=((h/2-t[1]*h)*k-oy)/f-(g.liftY||0)}
     const placed=[];// 눈송이끼리 너무 가깝거나 겹치지 않게(화면 기준)
     for(const it of g.items){if(it.turn)continue;const o=it.o;o.position.copy(it.p0);o.visible=true;if(it.s0==null)it.s0=o.scale.x;o.scale.setScalar(it.s0);let sc=o.scale.x*(o.userData.R||1)+(it.amp||0);const mut=it.flake||it.dof;
       const gapAt=(x,y)=>{const f=pf(o.position.z),R=sc*f,cx=x*f,cy=(y+(g.liftY||0))*f;let m=obsMin(g,cx,cy)-R;
