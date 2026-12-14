@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-#ld{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(60% 70% at 22% 30%,rgba(242,199,224,.55),rgba(242,199,224,0) 70%),#cad6ec;opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s linear .4s}
+#ld{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(60% 70% at 22% 30%,rgba(242,199,224,.55),rgba(242,199,224,0) 70%),#cad6ec;opacity:1;visibility:visible;transition:opacity .4s ease,visibility 0s linear .4s}
+#ld.off{opacity:0;visibility:hidden}/* 첫 화면부터 로딩이 덮음(내용이 먼저 보이지 않게) */
 #ld.on{opacity:1;visibility:visible;transition:opacity .2s ease}
 #ld .ring{position:relative;width:144px;height:144px;margin-top:-72px}
 #ld svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:rotate(-90deg)}
 #ld .tr{fill:none;stroke:#b4bccb;stroke-width:3.6}
-#ld .pr{fill:none;stroke:#e6265c;stroke-width:10.8;stroke-linecap:round;transition:stroke-dashoffset .25s cubic-bezier(.2,.7,.2,1)}
+#ld .pr{fill:none;stroke:#e6265c;stroke-width:10.8;stroke-linecap:round;stroke-dasharray:441.1;stroke-dashoffset:441.1;opacity:0;transition:stroke-dashoffset .25s cubic-bezier(.2,.7,.2,1)}
 #ld .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 28.8px/1 Unbounded,sans-serif;letter-spacing:-.02em;color:#18151f}
 #ld .v{display:inline-flex;align-items:baseline}
 #ld .num i{font-style:normal;font-size:.6667em}
@@ -25,13 +26,17 @@
 @media (prefers-reduced-motion:reduce){#ld .d.roll b,#ld .pr{transition:none}}
 </style>
 <script>
-/* 시작 로딩: 사이트가 실제로 받는 파일(제품 모델·라벨·눈 결정)의 바이트를 세어 퍼센트로 표시 */
+/* 시작 로딩: 실제로 받는 데이터 바이트로 퍼센트 계산
+   3D 라이브러리(three.js 등) + 제품 모델·라벨·눈 결정 파일을 모두 바이트로 세어 0~97%, 3D 장면이 실제로 그려지면 100% */
 (function(){
 var SIZE={'noni.json':498891,'pad.json':409911,'txa.json':498887,'tube.json':676583,'noni_label.webp':87406,'pad_label.webp':40416,'txa_label.webp':98790,'tube_label.webp':150254,'flake_rims.json':54458,'flake_s1.png':15918,'flake_s2.png':16933};
-var A={},sealed=false,done=false,t0=performance.now();
+var JSZ={'three.module.js':1272972,'GLTFLoader.js':108522,'RoundedBoxGeometry.js':4625,'BufferGeometryUtils.js':31906,'ConvexGeometry.js':1035,'ConvexHull.js':21832};/* 3D 라이브러리 파일 크기(바이트) */
+var A={},J={},sealed=false,done=false,ready=false,t0=performance.now();
 function key(u){var m=String(u).match(/models\/([^?#]+)/);return m?m[1]:null}
 function reg(k){if(!A[k])A[k]={tot:SIZE[k]||100000,got:0,ok:false};return A[k]}
 function fin(k){var a=reg(k);a.got=a.tot;a.ok=true}
+for(var k0 in SIZE)reg(k0);/* 받을 파일 전체를 처음부터 합계에 넣어 퍼센트가 뒤로 가지 않게 */
+try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var m=e.name.match(/three@[^/]+\/.*\/([^/?#]+\.js)/);if(m&&JSZ[m[1]])J[m[1]]=1})}).observe({type:'resource',buffered:true})}catch(e){}
 var F=window.fetch;window.fetch=function(u,o){var k=key(u&&u.url||u);var p=F.apply(this,arguments);if(!k)return p;reg(k);
  return p.then(function(r){if(!r.body||!window.ReadableStream){r.clone().arrayBuffer().then(function(){fin(k)},function(){fin(k)});return r}
   var rd=r.body.getReader(),a=A[k];var st=new ReadableStream({pull:function(c){return rd.read().then(function(x){if(x.done){fin(k);c.close();return}a.got=Math.min(a.tot,a.got+x.value.byteLength);c.enqueue(x.value)})},cancel:function(){fin(k)}});
@@ -40,8 +45,9 @@ var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
 if(D&&D.set)Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(v){var k=key(v);if(k){reg(k);var e=this,f=function(){fin(k);e.removeEventListener('load',f);e.removeEventListener('error',f)};e.addEventListener('load',f);e.addEventListener('error',f)}D.set.call(this,v)}});
 window.__LD={seal:function(){sealed=true}};
 function target(){var tot=0,got=0,all=true;for(var k in A){tot+=A[k].tot;got+=A[k].got;if(!A[k].ok)all=false}
- if(!sealed){var js=0;performance.getEntriesByType('resource').forEach(function(e){if(/jsdelivr.+\.js/.test(e.name))js++});return Math.min(15,js*2.5)}
- if(all){done=true;return 100}return 15+Math.floor(85*(tot?got/tot:0))}
+ for(var j in JSZ){tot+=JSZ[j];if(J[j]||sealed)got+=JSZ[j]}/* 라이브러리는 받기가 끝난 파일만 셈 */
+ if(all&&sealed){if(!ready){ready=1;requestAnimationFrame(function(){requestAnimationFrame(function(){ready=2})})}if(ready===2){done=true;return 100}}
+ return Math.min(97,Math.floor(97*got/tot))}
 var shown=0,el,ring,num,C=0,timer;
 function digits(v){var s=String(v),h='';for(var i=0;i<s.length;i++)h+='<span class="d"><b>'+s[i]+'</b></span>';return h}
 function setNum(v){var s=String(v),ds=num.querySelectorAll('.d');
@@ -53,11 +59,11 @@ function draw(){ring.style.strokeDashoffset=C*(1-shown/100);ring.style.opacity=s
 function tick(){var t=target();if(t>shown){shown=Math.min(t,shown+Math.max(1,Math.ceil((t-shown)/3)));draw()}
  if(done&&shown>=100){clearInterval(timer);requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(hide,shownOnce?300:0)})})}}
 var shownOnce=false;
-function show(){if(done&&shown>=100)return;shownOnce=true;el.classList.add('on');document.documentElement.style.overflow='hidden'}
-function hide(){el.classList.remove('on');document.documentElement.style.overflow='';setTimeout(function(){el.remove()},450)}
+function show(){shownOnce=true;document.documentElement.style.overflow='hidden'}
+function hide(){el.classList.add('off');document.documentElement.style.overflow='';setTimeout(function(){el.remove()},450)}
 document.addEventListener('DOMContentLoaded',function(){el=document.getElementById('ld');ring=el.querySelector('.pr');num=el.querySelector('.num');
  var r=ring.r.baseVal.value;C=2*Math.PI*r;ring.style.strokeDasharray=C;ring.style.strokeDashoffset=C;draw();
- setTimeout(show,Math.max(0,400-(performance.now()-t0)));timer=setInterval(tick,260)});
+ show();timer=setInterval(tick,120)});
 })();
 </script>
 <title>celimax renewal WebGL concept</title>
@@ -79,7 +85,7 @@ a{color:inherit;text-decoration:none}
 </style>
 </head>
 <body>
-<div id="ld" role="progressbar" aria-label="Loading"><div class="ring"><svg viewBox="0 0 144 144" aria-hidden="true"><circle class="tr" cx="72" cy="72" r="70.2"/><circle class="pr" cx="72" cy="72" r="70.2"/></svg><div class="num"></div></div><div class="ld-logo">celimax</div></div>
+<div id="ld" role="progressbar" aria-label="Loading"><div class="ring"><svg viewBox="0 0 144 144" aria-hidden="true"><circle class="tr" cx="72" cy="72" r="70.2"/><circle class="pr" cx="72" cy="72" r="70.2"/></svg><div class="num"><span class="v"><span class="d"><b>0</b></span><i>%</i></span></div></div><div class="ld-logo">celimax</div></div>
 <canvas id="gl"></canvas>
 
 <style>
@@ -667,7 +673,7 @@ const heroScale=()=>{const W=innerWidth,H=innerHeight,u=Math.min(W/1765,H/1457);
 /* 인트로 리본 2줄(가로): 윗줄은 오른쪽→왼쪽, 아랫줄은 왼쪽→오른쪽으로 그려짐. [가로, 세로] = 16:9 디자인 상자 기준 비율 */
 const HERO_TOP=[[1.15,.095],[.88,.108],[.7,.135],[.45,.145],[.2,.146],[-.15,.146]],HERO_BOT=[[-.15,.788],[.2,.788],[.45,.795],[.6,.8],[.8,.79],[.88,.765],[1.15,.74]];
 function heroLine(G,w,pts,mob){const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);G.updateMatrixWorld(true);w.updateMatrixWorld(true);
-  const Hb=mob?H:Math.min(H,W/1.78),y0=(H-Hb)/2,sx=G.scale.x,z=.5;let map=fy=>y0+fy*Hb;
+  const Hb=mob?H:Math.min(H,W/1.78),y0=(H-Hb)/2,sx=G.scale.x,z=.5;let map=fy=>fy*Hb;
   if(mob){const pa=w.geometry.parameters;let t=1,b=0;for(const x of [-pa.width/2,pa.width/2])for(const y of [-pa.height/2,pa.height/2]){const v=w.localToWorld(V3(x,y,0)).project(cam),f=(1-v.y)/2;t=Math.min(t,f);b=Math.max(b,f)}
     map=fy=>H*(fy<.5?t-.03:b+.04)}/* 모바일: 제목 바로 위·아래 */
 
@@ -786,8 +792,9 @@ function heroOrnaments(g){if(MOB||!g.hero){if(g.orn){for(const o of g.orn)o.piv.
   const wp=g.word.geometry.parameters,wq=g.word.localToWorld(V3(0,wp.height/2,0)).project(cam),wTop=(1-wq.y)/2*H;/* 큰 제목 윗변(화면 기준) */
   /* 줄이 로고·버튼을 가로지르지 않게: 왼쪽 묶음은 로고 오른쪽, 오른쪽 묶음은 버튼 왼쪽으로 (배치 간격은 그대로) */
   const lg=document.querySelector('header .logo'),bt=document.querySelector('header .pill'),lgR=lg?lg.getBoundingClientRect().right+24:0,btL=bt?bt.getBoundingClientRect().left-24:W,
-    shL=Math.max(0,lgR-W*ORN[0][0]),shR=Math.min(0,btL-W*ORN[5][0]);/* 줄(공 가운데)이 로고·버튼 바깥에 오도록 */
-  g.orn.forEach((it,i)=>{const [fx,fy,fd,ty]=ORN[i],cx=W*fx+(i<3?shL:shR),rp0=fd*Hb/2,cy=ty==='onion'?Math.max(Math.min(y0+fy*Hb-.9*rp0,wTop-22-2.15*rp0),96+1.35*rp0):y0+fy*Hb,/* 양파형은 세로로 길어 위로 올리되 상단 메뉴 아래 유지 */rpx=fd*Hb/2,C=at(cx,cy),E=at(cx+rpx,cy),Tp=at(cx,-.04*H),R=Math.abs(E.x-C.x);
+    shL=0,shR=0;/* 줄(공 가운데)이 로고·버튼 바깥에 오도록 */
+  const Wb=Math.min(W,Hb*1.78),bx0=(W-Wb)/2,BX=f=>bx0+(f*2544-(2544-1313*1.78)/2)/(1313*1.78)*Wb,yT=.35*y0,sL=Math.max(0,lgR-BX(ORN[0][0])),sR=Math.min(0,btL-BX(ORN[5][0]));/* 시안(2544×1313) 기준: 가로는 제목이 있는 16:9 상자 기준, 세로는 화면 위 기준 + 위쪽 빈 띠의 35% */
+  g.orn.forEach((it,i)=>{const [fx,fy,fd,ty]=ORN[i],cx=BX(fx)+(i<3?sL:sR),rp0=fd*Hb/2,cy=/* 화면 위에서부터 잼(세로가 긴 창에서도 줄 길이 그대로) */ty==='onion'?Math.max(Math.min(yT+fy*Hb-.9*rp0,wTop-22-2.15*rp0),96+1.35*rp0):yT+fy*Hb,/* 양파형은 세로로 길어 위로 올리되 상단 메뉴 아래 유지 */rpx=fd*Hb/2,C=at(cx,cy),E=at(cx+rpx,cy),Tp=at(cx,-.04*H),R=Math.abs(E.x-C.x);
     it.piv.visible=true;it.piv.position.copy(Tp);/* 줄 윗끝(화면 밖)이 회전 중심 */
     it.o.scale.setScalar(R);it.o.position.set(C.x-Tp.x,C.y-Tp.y,C.z-Tp.z);it.o.rotation.y=ORN[i][3]==='lattice'?(i<3?.22:-.22):i*1.3;/* 납작 볼은 앞면이 보이게 */
     const loopTop=C.y+R*1.3-Tp.y,len=-loopTop;it.th.scale.set(.006*R/.5,len,.006*R/.5);it.th.position.set(C.x-Tp.x,loopTop+len/2,C.z-Tp.z);
@@ -803,9 +810,9 @@ function ornScr(it){const v=new THREE.Vector3();it.o.getWorldPosition(v);v.proje
 function ornHit(g,x,y){if(MOB||!g||!g.orn)return null;for(const it of g.orn){if(!it.piv.visible||it.st!=='hang')continue;const [sx,sy]=ornScr(it);if(Math.hypot(x-sx,y-sy)<it.rpx*1.08)return it}return null}
 function setThread(it){const lt=it.lt0+it.dy,len=-lt;it.th.visible=len>.01&&it.st!=='fall'&&it.st!=='gone';if(it.th.visible){it.th.scale.set(it.tw,len,it.tw);it.th.position.y=lt+len/2;it.th.position.x=it.base.x}}
 function ornStep(g,dt,T){const H=innerHeight;for(const it of g.orn){if(!it.st)continue;const maxA=(it.big?3:5)*Math.PI/180;
-    if(it.st==='hang'||it.st==='back'){/* 시계추 */it.vs+=(-6*it.sw-1.6*it.vs)*dt;it.sw+=it.vs*dt;it.sw=THREE.MathUtils.clamp(it.sw,-maxA,maxA);
-      if(it.st==='back'){it.vy+=(-120*it.dy-9*it.vy)*dt;it.dy+=it.vy*dt;it.vx+=(-90*it.dx-9*it.vx)*dt;it.dx+=it.vx*dt;if(Math.abs(it.dy)+Math.abs(it.vy)*.05<it.wpp*.5&&Math.abs(it.dx)<it.wpp){it.dy=it.dx=0;it.st='hang'}}}
-    else if(it.st==='drag'){const tx=(om.x-om.dx0)*it.wpp,ty=-Math.max(0,om.y-om.dy0)*it.wpp*.85;it.dx+=(tx*.35-it.dx)*Math.min(1,dt*18);it.dy+=(ty-it.dy)*Math.min(1,dt*18);it.sw*=.9;
+    if(it.st==='hang'||it.st==='back'){/* 시계추 */it.vs+=(-6*it.sw-1.6*it.vs)*dt;it.sw+=it.vs*dt;it.sw=THREE.MathUtils.clamp(it.sw,-.45,.45);
+      if(it.st==='back'){it.vy+=(-120*it.dy-9*it.vy)*dt;it.dy+=it.vy*dt;if(Math.abs(it.dy)+Math.abs(it.vy)*.05<it.wpp*.5){it.dy=0;it.st='hang'}}}
+    else if(it.st==='drag'){const ty=-Math.max(0,om.y-om.dy0)*it.wpp*.85;it.dy+=(ty-it.dy)*Math.min(1,dt*18);const L=-(it.base.y+it.dy),ta=THREE.MathUtils.clamp(Math.atan2((om.x-om.dx0)*it.wpp,L),-.42,.42),ps=it.sw;it.sw+=(ta-it.sw)*Math.min(1,dt*18);it.vs=(it.sw-ps)/Math.max(dt,1e-3);it.dx=0;/* 좌우로 끌면 줄째로 기울어짐 */
       if(om.y-om.dy0>it.rpx*2*1.5){it.st='fall';it.vy=0;it.vx=(om.x-om.px)*it.wpp*8;it.spin=(Math.random()-.5)*4;om.drag=null;ornCur('')}}/* 지름의 1.5배 이상 → 줄 끊어짐 */
     else if(it.st==='fall'){it.vy-=it.wpp*2600*dt;it.dy+=it.vy*dt;it.dx+=it.vx*dt;it.o.rotation.z+=it.spin*dt;if(-it.dy>(H-it.cys+it.rpx*3)*it.wpp){it.st='gone';it.t=T;it.o.visible=false}}
     else if(it.st==='gone'){if(T-it.t>1){it.st='drop';it.o.visible=true;it.o.rotation.z=0;it.dx=0;it.vx=0;it.dy=(it.cys+.04*H+it.rpx*1.4)*it.wpp;it.vy=0}}/* 1초 뒤 위에서 다시 */
@@ -814,7 +821,7 @@ function ornStep(g,dt,T){const H=innerHeight;for(const it of g.orn){if(!it.st)co
 const ornG=()=>groups.find(g=>g.hero);window.__orn=()=>{const g=ornG();return g&&g.orn?g.orn.map(it=>[...ornScr(it).map(v=>+v.toFixed(0)),+it.rpx.toFixed(0),it.st,+(it.sw*57.3).toFixed(2)]):null};
 on('pointermove',e=>{if(MOB||e.pointerType!=='mouse')return;const g=ornG();om.px=om.x;om.py=om.y;om.x=e.clientX;om.y=e.clientY;
   if(om.drag){ornCur('grabbing');return}const it=ornHit(g,om.x,om.y);ornCur(it?'grab':'');
-  if(it&&om.px>-1e3){const mv=om.x-om.px,maxA=(it.big?3:5)*Math.PI/180;it.vs=THREE.MathUtils.clamp(it.vs+THREE.MathUtils.clamp(mv,-40,40)*.0025,-maxA*3,maxA*3)}},{passive:true});/* 스치면 살짝 */
+  if(it&&om.px>-1e3){const mv=om.x-om.px,maxA=(it.big?3:5)*Math.PI/180;it.vs=THREE.MathUtils.clamp(it.vs+THREE.MathUtils.clamp(mv,-40,40)*.0025,-maxA*2.4,maxA*2.4)}},{passive:true});/* 스치면 살짝 */
 on('pointerdown',e=>{if(MOB||e.pointerType!=='mouse'||e.button!==0)return;const it=ornHit(ornG(),e.clientX,e.clientY);if(!it)return;e.preventDefault();om.drag=it;it.st='drag';om.dx0=e.clientX;om.dy0=e.clientY;ornCur('grabbing')});
 on('pointerup',()=>{const it=om.drag;if(!it)return;om.drag=null;if(it.st==='drag'){it.st='back';it.vy=0;it.vx=0}ornCur('')});
 /* ---------- 장면 ---------- */
