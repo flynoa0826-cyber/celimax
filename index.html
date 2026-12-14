@@ -515,7 +515,7 @@ function ribbonMaterial(){const u={uShow:{value:0},uNotch:{value:.01},uTime:ribT
   const m=new THREE.MeshPhysicalMaterial({map:ribMap,metalnessMap:ribMR,roughnessMap:ribMR,metalness:1,roughness:1,side:THREE.DoubleSide,
     envMap:envProd,envMapIntensity:1.15,sheen:.18,sheenRoughness:.35,sheenColor:new THREE.Color('#ffffff'),clearcoat:0});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;uniform float uSway;uniform float uIdle;uniform float uSt;uniform float uTop;uniform float uOx;uniform float uLen;attribute float lr;attribute float ao;varying float vLr;varying float vAo;varying float vAc;varying float vAu;').replace('#include <begin_vertex>','#include <begin_vertex>\nfloat cs=clamp((uTop-transformed.y)/max(uLen,1e-3),0.,1.);transformed.x+=uOx*pow(cs,1.4);/* 트리 리본: 위 고정, 아래로 갈수록 옆으로 휨 */\ntransformed.y=uTop+(transformed.y-uTop)*uSt;transformed.y+=uSway*sin(uTime*1.1+lr*22.)*.1*smoothstep(.8,1.,lr);\n/* 그려지는 모션이 끝난 뒤: 상하좌우로 아주 조금(화면 기준 10px 이하) 출렁임 */transformed.x+=uIdle*.035*sin(uTime*.7+lr*6.3);transformed.y+=uIdle*.035*sin(uTime*.9+lr*8.1+1.3);')
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;uniform float uSway;uniform float uIdle;uniform float uSt;uniform float uTop;uniform float uOx;uniform float uLen;attribute float lr;attribute float ao;attribute float cy;varying float vLr;varying float vAo;varying float vAc;varying float vAu;').replace('#include <begin_vertex>','#include <begin_vertex>\nfloat cs=clamp((uTop-transformed.y)/max(uLen,1e-3),0.,1.);transformed.x+=uOx*pow(cs,1.4);/* 트리 리본: 위 고정, 아래로 갈수록 옆으로 휨 */\ntransformed.y=uTop+(cy-uTop)*uSt+(transformed.y-cy);/* 감긴 간격만 늘고 띠 폭은 그대로(3D 리본처럼) */transformed.y+=uSway*sin(uTime*1.1+lr*22.)*.1*smoothstep(.8,1.,lr);\n/* 그려지는 모션이 끝난 뒤: 상하좌우로 아주 조금(화면 기준 10px 이하) 출렁임 */transformed.x+=uIdle*.035*sin(uTime*.7+lr*6.3);transformed.y+=uIdle*.035*sin(uTime*.9+lr*8.1+1.3);')
       .replace('#include <uv_vertex>','#include <uv_vertex>\nvLr=lr;vAo=ao;vAc=uv.y;vAu=uv.x;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uShow;uniform float uNotch;uniform float uTime;varying float vLr;varying float vAo;varying float vAc;varying float vAu;')
       .replace('void main() {','void main() {\nfloat eW=abs(vAc*2.-1.);if(vLr>uShow-uNotch*(1.-eW))discard;if(vLr<uNotch*(1.-eW))discard;')
@@ -573,20 +573,20 @@ function splineSamples(cp,tw){tw=tw||{amp:7,ph:0};const swk=tw.k??1,FL=tw.flips|
   return P}
 /* 표본 → 3D 리본 메시 */
 function buildRibbon(P,hw=HW){// P: [{c:Vector3,W?:Vector3,s}]
-  const N=P.length,pos=new Float32Array(N*6),uv=new Float32Array(N*4),lr=new Float32Array(N*2),aoA=new Float32Array(N*2),idx=[],L=P[N-1].s;let Wp=null;
+  const N=P.length,pos=new Float32Array(N*6),cyA=new Float32Array(N*2),uv=new Float32Array(N*4),lr=new Float32Array(N*2),aoA=new Float32Array(N*2),idx=[],L=P[N-1].s;let Wp=null;
   for(let i=0;i<N;i++){const T=P[Math.min(i+1,N-1)].c.clone().sub(P[Math.max(i-1,0)].c).normalize();
     const tg=P[i].W.clone();tg.addScaledVector(T,-tg.dot(T));const tl=tg.length();let W;
     if(!Wp){W=tg.normalize()}else{W=Wp.clone();W.addScaledVector(T,-W.dot(T)).normalize(); // 평행 이동(꺾임 없음)
       if(tl>.15){tg.normalize();if(tg.dot(W)<0&&!P[i].keepSign)tg.negate();const ang=Math.acos(THREE.MathUtils.clamp(W.dot(tg),-1,1)),step=(P[i].s-P[i-1].s)*230*D2R;
         if(ang>1e-4){const ax=W.clone().cross(tg).normalize();W.applyAxisAngle(ax,Math.min(ang,step))}}}
     Wp=W;
-    for(const sd of [0,1]){const v=P[i].c.clone().addScaledVector(W,(sd?1:-1)*hw);pos.set([v.x,v.y,v.z],(i*2+sd)*3);uv.set([P[i].s/.07,sd],(i*2+sd)*2);lr[i*2+sd]=P[i].s/L}
+    for(const sd of [0,1]){const v=P[i].c.clone().addScaledVector(W,(sd?1:-1)*hw);pos.set([v.x,v.y,v.z],(i*2+sd)*3);cyA[i*2+sd]=P[i].c.y;uv.set([P[i].s/.07,sd],(i*2+sd)*2);lr[i*2+sd]=P[i].s/L}
     if(i<N-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}
   {const R=hw*2.2,cell=new Map(),key=(a,b)=>Math.floor(a/R)+','+Math.floor(b/R);P.forEach((p,i)=>{if(i%2)return;const kk=key(p.c.x,p.c.y);(cell.get(kk)||cell.set(kk,[]).get(kk)).push(i)});
    for(let i=0;i<N;i++){const c=P[i].c,cx=Math.floor(c.x/R),cy=Math.floor(c.y/R);let a=0;
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const Ls=cell.get((cx+dx)+','+(cy+dy));if(!Ls)continue;for(const j of Ls){if(Math.abs(j-i)<50||P[j].c.z<c.z+.05)continue;const d=Math.hypot(c.x-P[j].c.x,c.y-P[j].c.y);if(d<R)a=Math.max(a,1-d/R)}}
     aoA[i*2]=aoA[i*2+1]=a}}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('cy',new THREE.BufferAttribute(cyA,1));
   geo.setAttribute('lr',new THREE.BufferAttribute(lr,1));geo.setAttribute('ao',new THREE.BufferAttribute(aoA,1));geo.setIndex(idx);geo.computeVertexNormals();return {geo,len:L}}
 /* 일반 경로: 원호·직선 + 자연스러운 말림(크게 → 작게 조여드는 원뿔 나선) */
 function sepZ(S,zs){// 리본끼리 교차하는 지점은 나중 구간을 살짝 앞/뒤로 띄워 서로 관통하지 않게
@@ -685,10 +685,81 @@ function coilPts(G,w,mob){const W=innerWidth,H=innerHeight,cam=camera.clone();ca
   for(let i=0;i<=N;i++){const t=i/N,a=t*COIL.turns*Math.PI*2,r=R0+(R1-R0)*Math.pow(t,.85);pts.push({p:V3(T.x+r*Math.sin(a),T.y+(B.y-T.y)*t,T.z+r*Math.cos(a)),m:1,up:V3(0,1,0)})}
   return {pts,top:T.y,T,B,R1,k}}
 function heroRebuild(){for(const g of groups){if(!g.hero)continue;g.rib.visible=false;if(g.rib2)g.rib2.visible=false;/* 가로 2줄 삭제 */
-    if(!g.coil){const m=ribbonMaterial();if(MOB&&typeof mobM==='function')mobM(m);g.coil=new THREE.Mesh(new THREE.BufferGeometry(),m);g.coil.frustumCulled=false;g.coil.renderOrder=3;g.G.add(g.coil)}
+    heroOrnaments(g);if(!MOB){if(g.coil)g.coil.visible=false;/* PC: 트리 리본 대신 오너먼트 */const hs=document.querySelector('.hero-sub');if(hs){hs.style.top=hs.style.bottom=hs.style.left=hs.style.right=''}g.obs=[];g.og=null;g.ys=null;continue}
+    if(!g.coil){const m=ribbonMaterial();if(MOB&&typeof mobM==='function')mobM(m);g.coil=new THREE.Mesh(new THREE.BufferGeometry(),m);g.coil.frustumCulled=false;g.coil.renderOrder=3;g.G.add(g.coil)}g.coil.visible=true;
     const {pts,top,T:cT,B:cB,R1:cR,k:cK}=coilPts(g.G,g.word,MOB);g.cT=cT;g.cB=cB;g.cR=cR;g.cs=g.cs||{st:.035,v:0,ox:0,vox:0};const P=splineSamples(pts,{amp:0,ph:0,sign:1,k:0}),{geo,len}=buildRibbon(P,.11*cK);g.coil.geometry.dispose();g.coil.geometry=geo;
     const u=g.coil.material.userData.u;u.uNotch.value=.05/len;u.uTop.value=top;u.uLen.value=cT.y-cB.y;u.uShow.value=1;
     const pf0=z=>CAMZ/(CAMZ-z),obs=[],pa=geo.attributes.position;for(let k=0;k<pa.count;k+=2){const f=pf0(pa.getZ(k));obs.push([pa.getX(k)*f,pa.getY(k)*f,.11*f+.3])}g.obs=obs;g.og=null;g.ys=null}}
+/* ---------- PC 인트로 오너먼트: 상단 좌우 3개씩, 위에서 내려온 줄에 매달림 (모바일·다른 장면에는 없음) ----------
+   큰 오너먼트: 진주 샴페인 유광 볼 + 금색 글리터 선(적도 두 줄·꽃줄·부채꼴 선·소용돌이·물방울 잎) + 오로라 비쥬
+   작은 오너먼트: 위도·경도 격자마다 네모 피라미드가 솟은 퀼팅 볼, 거울 금속 + 수은 유리 얼룩 (금색 / 샴페인) */
+/* 오너먼트 반사용 밝은 환경: 사이트 배경색 + 부드러운 흰 조명판 (사진 속 실내 반사처럼) */
+const ornEnv=(()=>{const W=1024,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f4f5fa');g.addColorStop(.42,'#cfd7ec');g.addColorStop(.52,'#9aa3bb');g.addColorStop(1,'#4c5063');x.fillStyle=g;x.fillRect(0,0,W,H);for(let i=0;i<9;i++){x.fillStyle=`rgba(40,44,60,${.18+.12*(i%3)})`;x.fillRect(i*W/9+20,0,W/18,H)}/* 면마다 밝기 차이가 나도록 어두운 띠 */
+  soft(x,W,H,10,y=>{y.fillStyle='rgba(255,255,255,1)';[[180,150,150,140],[620,170,220,110],[880,140,100,130],[400,90,120,60]].forEach(([a,b,w,h])=>{y.beginPath();y.roundRect(a-w/2,b-h/2,w,h,30);y.fill()});y.fillStyle='rgba(246,200,222,.8)';y.beginPath();y.ellipse(420,300,160,50,0,0,7);y.fill()});
+  const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t})();
+const ORN=[[.0735,.196,.07,'gold'],[.152,.150,.15,'pearl'],[.2195,.245,.068,'champ'],[.743,.151,.07,'gold'],[.8164,.173,.15,'pearl'],[.8906,.117,.068,'champ']];
+const ornGold=new THREE.MeshPhysicalMaterial({color:'#d6a84e',metalness:1,roughness:.22,envMap:ornEnv,envMapIntensity:1.1,clearcoat:.6,clearcoatRoughness:.15});
+function speckTex(base,spot){const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,1024,512);
+  for(let i=0;i<2600;i++){const px=Math.random()*1024,py=Math.random()*512,r=Math.random()<.85?.5+Math.random()*1.2:1.5+Math.random()*3;x.fillStyle=spot;x.globalAlpha=.2+Math.random()*.45;x.beginPath();x.ellipse(px,py,r*(1+Math.random()),r,Math.random()*3,0,7);x.fill()}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+const ornMat={gold:new THREE.MeshPhysicalMaterial({color:'#e7b45a',map:speckTex('#ffffff','#6d5a3a'),metalness:1,roughness:.16,envMap:ornEnv,envMapIntensity:1.05,clearcoat:.8,clearcoatRoughness:.08}),
+  champ:new THREE.MeshPhysicalMaterial({color:'#efe6d6',map:speckTex('#ffffff','#8d8a84'),metalness:1,roughness:.18,envMap:ornEnv,envMapIntensity:1.05,clearcoat:.8,clearcoatRoughness:.1})};
+/* 격자 피라미드 볼: 셀 가운데가 솟고 경계가 골이 되도록 반지름을 바꾼 뒤 면을 평면으로 */
+function quiltGeo(nLon=12,nLat=8,sub=4,hgt=.095){const NU=nLon*sub,NV=nLat*sub,pos=[],uv=[],P=(i,j)=>{const u=i/NU,v=j/NV,th=.06+v*(Math.PI-.12),ph=u*Math.PI*2;
+    const fu=(i%sub)/sub-.5+.5/sub*0,fv=(j%sub)/sub-.5,cu=Math.abs(((i/sub)%1)-.5),cv=Math.abs(((j/sub)%1)-.5),m=Math.max(cu,cv),r=1+hgt*(1-2*m)*Math.sin(th);
+    return [r*Math.sin(th)*Math.cos(ph),r*Math.cos(th),r*Math.sin(th)*Math.sin(ph),u,1-v]};
+  for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const a=P(i,j),b=P(i+1,j),c=P(i,j+1),d=P(i+1,j+1),ci=(i%sub)<sub/2,cj=(j%sub)<sub/2,flip=ci!==cj;
+    const tri=flip?[a,b,d,a,d,c]:[a,b,c,b,d,c];for(const q of tri){pos.push(q[0],q[1],q[2]);uv.push(q[3],q[4])}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g}
+/* 큰 볼 장식: 구 전개도(가로 경도, 세로 위도)에 금색 글리터 선을 그림 */
+function pearlTex(){const W=2048,H=1024,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const gold=(lw)=>{x.strokeStyle='#b98f45';x.lineWidth=lw;x.lineCap='round'},V=d=>d/180*H,U=d=>d/360*W;
+  const curve=(pts,lw)=>{gold(lw);x.beginPath();pts.forEach(([u,v],i)=>i?x.lineTo(U(u),V(v)):x.moveTo(U(u),V(v)));x.stroke()};
+  const eq=(v0,amp,ph)=>{const P=[];for(let d=0;d<=360;d+=2)P.push([d,v0+amp*Math.sin((d+ph)/360*Math.PI*6)]);curve(P,5)};
+  eq(88,1.2,0);eq(93,1.2,40);/* 적도 두 줄 */
+  for(let k=0;k<6;k++){const a=k*60,P=[];for(let t=0;t<=1.0001;t+=.04)P.push([a+60*t,93+16*Math.sin(t*Math.PI)]);curve(P,4.5)}/* 아래로 늘어진 꽃줄 */
+  for(let k=0;k<6;k++){const a=k*60+30,P=[];for(let t=0;t<=1.0001;t+=.04)P.push([a-30+60*t,62-10*Math.sin(t*Math.PI)]);curve(P,3.5)}/* 위쪽 얇은 꽃줄 */
+  const spiral=(u,v,r,dir)=>{gold(4);x.beginPath();for(let t=0;t<=Math.PI*3.2;t+=.12){const rr=r*(1-t/(Math.PI*3.6));const X=U(u)+dir*rr*Math.cos(t)*W/360,Y=V(v)+rr*Math.sin(t)*H/180;t?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()};
+  const leaf=(u,v,s,rot)=>{x.save();x.translate(U(u),V(v));x.rotate(rot);x.fillStyle='#c9a25a';x.beginPath();x.moveTo(0,-s);x.bezierCurveTo(s*.8,-s*.2,s*.6,s*.8,0,s);x.bezierCurveTo(-s*.6,s*.8,-s*.8,-s*.2,0,-s);x.fill();x.restore()};
+  for(let k=0;k<3;k++){const a=k*120+15,root=[a,128];/* 아래 한 점에서 위로 퍼지는 부채꼴 선 */
+    for(let n=-3;n<=3;n++){const P=[];for(let t=0;t<=1.0001;t+=.04){const s=Math.sin(t*Math.PI/2);P.push([a+n*11*s+n*3*t*t,128-t*84])}curve(P,4);const e=P[P.length-1];if(Math.abs(n)>=2)spiral(e[0],e[1]-2,7,n>0?1:-1)}
+    leaf(a-22,40,22,-.5);leaf(a+22,40,22,.5);leaf(a,148,20,Math.PI)}
+  for(let k=0;k<3;k++){const a=k*120+75;spiral(a-6,120,6,-1);spiral(a+6,120,6,1);leaf(a,30,18,0)}
+  /* 글리터 알갱이 */
+  const id=x.getImageData(0,0,W,H),dt=id.data;for(let i=0;i<dt.length;i+=4){if(dt[i+2]<230){const n=Math.random();const k=n<.25?1.25:n<.5?.82:1;dt[i]=Math.min(255,dt[i]*k);dt[i+1]=Math.min(255,dt[i+1]*k);dt[i+2]=Math.min(255,dt[i+2]*k)}}x.putImageData(id,0,0);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+let pearlMat=null,gemMat=null,gemGeo=null;
+function ornament(type){const g=new THREE.Group();let ball;
+  if(type==='pearl'){if(!pearlMat){const tx=pearlTex();pearlMat=new THREE.MeshPhysicalMaterial({color:'#f1e6d2',map:tx,metalness:.32,roughness:.08,clearcoat:1,clearcoatRoughness:.03,iridescence:.3,iridescenceIOR:1.5,sheen:.4,sheenColor:new THREE.Color('#fff4e6'),envMap:ornEnv,envMapIntensity:1.15,bumpMap:tx,bumpScale:-.6});
+      gemMat=new THREE.MeshPhysicalMaterial({color:'#ffffff',metalness:.1,roughness:0,iridescence:1,iridescenceIOR:1.8,clearcoat:1,envMap:ornEnv,envMapIntensity:1.6});gemGeo=new THREE.SphereGeometry(1,10,6);gemGeo.scale(1,1,.45)}
+    ball=new THREE.Mesh(new THREE.SphereGeometry(1,96,64),pearlMat);
+    /* 오로라 비쥬: 적도 위아래와 장식 선 근처에 흩어짐 */
+    const N=46,im=new THREE.InstancedMesh(gemGeo,gemMat,N),m=new THREE.Matrix4(),q=new THREE.Quaternion(),zA=V3(0,0,1);let n=0;
+    const put=(lonD,latD,s)=>{if(n>=N)return;const th=latD/180*Math.PI,ph=lonD/180*Math.PI,p=V3(Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph));q.setFromUnitVectors(zA,p);m.compose(p.clone().multiplyScalar(1.005),q,V3(s,s,s));im.setMatrixAt(n++,m)};
+    for(let k=0;k<12;k++)put(k*30+8,90.5,.028);for(let k=0;k<6;k++){put(k*60+30,108,.034);put(k*60+12,72,.025)}for(let k=0;k<3;k++){const a=k*120+15;put(a-10,60,.03);put(a+12,52,.026);put(a,138,.03);put(a+40,128,.024)}
+    while(n<N){put(Math.random()*360,40+Math.random()*100,.018+Math.random()*.012)}
+    im.instanceMatrix.needsUpdate=true;ball.add(im)}
+  else ball=new THREE.Mesh(quiltGeo(),ornMat[type]);
+  g.add(ball);
+  /* 금색 캡: 홈이 파인 원통 + 고리 */
+  const capH=.2,capR=.2,cap=new THREE.Mesh(new THREE.CylinderGeometry(capR,capR*1.08,capH,28,1),ornGold);cap.position.y=.985+capH/2-.03;g.add(cap);
+  for(let i=0;i<14;i++){const r=new THREE.Mesh(new THREE.BoxGeometry(.018,capH*.9,.012),ornGold);const a=i/14*Math.PI*2;r.position.set(Math.cos(a)*capR*1.02,cap.position.y,Math.sin(a)*capR*1.02);r.rotation.y=-a;g.add(r)}
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(capR*1.05,.018,8,32),ornGold);lip.rotation.x=Math.PI/2;lip.position.y=cap.position.y-capH/2;g.add(lip);
+  const loop=new THREE.Mesh(new THREE.TorusGeometry(.065,.014,8,24),ornGold);loop.position.y=cap.position.y+capH/2+.05;g.add(loop);
+  return g}
+const ornThread=new THREE.MeshBasicMaterial({color:'#2b2420'});
+function heroOrnaments(g){if(MOB||!g.hero){if(g.orn){for(const o of g.orn)o.piv.visible=false}return}
+  const W=innerWidth,H=innerHeight,cam=camera.clone();cam.position.set(0,0,CAMZ);cam.updateMatrixWorld(true);const G=g.G;G.updateMatrixWorld(true);
+  const Hb=Math.min(H,W/1.78),y0=(H-Hb)/2,sx=G.scale.x,z=1.2,at=(px,py)=>{const d=V3(px/W*2-1,1-py/H*2,.5).unproject(cam).sub(cam.position).normalize(),zw=G.position.z+sx*z,t=(zw-cam.position.z)/d.z;return G.worldToLocal(cam.position.clone().addScaledVector(d,t))};
+  if(!g.orn){g.orn=ORN.map(([fx,fy,fd,type],i)=>{const piv=new THREE.Group(),o=ornament(type),th=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,6),ornThread);piv.add(o,th);G.add(piv);return {piv,o,th,a:(.5+.4*((i*37)%7)/7)*Math.PI/180,w:.55+.12*(i%3),ph:i*1.7}})}
+  /* 줄이 로고·버튼을 가로지르지 않게: 왼쪽 묶음은 로고 오른쪽, 오른쪽 묶음은 버튼 왼쪽으로 (배치 간격은 그대로) */
+  const lg=document.querySelector('header .logo'),bt=document.querySelector('header .pill'),lgR=lg?lg.getBoundingClientRect().right+24:0,btL=bt?bt.getBoundingClientRect().left-24:W,
+    shL=Math.max(0,lgR-W*ORN[0][0]),shR=Math.min(0,btL-W*ORN[5][0]);/* 줄(공 가운데)이 로고·버튼 바깥에 오도록 */
+  g.orn.forEach((it,i)=>{const [fx,fy,fd]=ORN[i],cx=W*fx+(i<3?shL:shR),cy=y0+fy*Hb,rpx=fd*Hb/2,C=at(cx,cy),E=at(cx+rpx,cy),Tp=at(cx,-.04*H),R=Math.abs(E.x-C.x);
+    it.piv.visible=true;it.piv.position.copy(Tp);/* 줄 윗끝(화면 밖)이 회전 중심 */
+    it.o.scale.setScalar(R);it.o.position.set(C.x-Tp.x,C.y-Tp.y,C.z-Tp.z);it.o.rotation.y=i*1.3;
+    const loopTop=C.y+R*1.3-Tp.y,len=-loopTop;it.th.scale.set(.006*R/.5,len,.006*R/.5);it.th.position.set(C.x-Tp.x,loopTop+len/2,C.z-Tp.z);
+    it.c=C;it.R=R;it.top=Tp.y})}
 /* ---------- 장면 ---------- */
 const groups=[];
 function addScene(i,cfg){const G=new THREE.Group();G.position.y=-SY(i);scene.add(G);
@@ -798,6 +869,7 @@ function* placeScene(sec,si){let Yc=0;const h=innerHeight,w=innerWidth,vh=visH()
     {const w=g.word;w.updateMatrix();if(!w.geometry.boundingBox)w.geometry.computeBoundingBox();const bb=w.geometry.boundingBox,f=pf(w.position.z);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;// 큰 제목 글자 영역도 피함
       for(const X of [bb.min.x,bb.max.x])for(const Y of [bb.min.y,bb.max.y])for(const Z of [bb.min.z,bb.max.z]){const v=V3(X,Y,Z).applyMatrix4(w.matrix),ff=pf(v.z);x0=Math.min(x0,v.x*ff);x1=Math.max(x1,v.x*ff);y0=Math.min(y0,v.y*ff);y1=Math.max(y1,v.y*ff)}
       dom.push([x0-.25,x1+.25,y0-.2,y1+.2])}
+    if(g.orn&&!MOB)for(const it of g.orn){if(!it.piv.visible)continue;const f=pf(it.c.z),r=it.R*1.35;dom.push([(it.c.x-r)*f-.2,(it.c.x+r)*f+.2,(it.c.y-r)*f-.25,1e3])}/* 눈 결정이 오너먼트·줄과 겹치지 않게 아래로 */
     const placed=[];// 눈송이끼리 너무 가깝거나 겹치지 않게(화면 기준)
     for(const it of g.items){if(it.turn)continue;const o=it.o;o.position.copy(it.p0);o.visible=true;if(it.s0==null)it.s0=o.scale.x;o.scale.setScalar(it.s0);let sc=o.scale.x*(o.userData.R||1)+(it.amp||0);const mut=it.flake||it.dof;
       const gapAt=(x,y)=>{const f=pf(o.position.z),R=sc*f,cx=x*f,cy=(y+(g.liftY||0))*f;let m=obsMin(g,cx,cy)-R;
@@ -822,29 +894,11 @@ if(MOB){// 모바일: 손가락으로 좌우로 끌면 제품이 돌고, 놓으�
   on('touchmove',e=>{if(tx0==null)return;const t=e.touches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;if(Math.abs(dx)>Math.abs(dy))mxT=THREE.MathUtils.clamp(dx/innerWidth*1.6,-.8,.8)},{passive:true});
   on('touchend',()=>{tx0=null;mxT=0},{passive:true});on('touchcancel',()=>{tx0=null;mxT=0},{passive:true});}
 else{on('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5})}
-/* ---------- 트리 리본: 마우스 반응 + 아래 끝을 잡고 당기기 ---------- */
-const cp={x:-1e4,y:-1e4,drag:null};let curNow='';
-const setCur=w=>{if(w!==curNow){curNow=w;document.documentElement.style.cursor=w}};
+/* ---------- 트리 리본: 인트로 모션(말림 → 떨어지며 풀림 → 튕김 → 멈춤) ---------- */
 function coilScr(g){const f=v=>{const p=g.G.localToWorld(v.clone()).project(camera);return [(p.x+1)/2*innerWidth,(1-p.y)/2*(RHcur||innerHeight)]};const t=f(g.cT),b=f(g.cB),e=f(g.cB.clone().setX(g.cB.x+g.cR));return {tx:t[0],ty:t[1],bx:b[0],by:b[1],r:Math.abs(e[0]-b[0]),ppw:(b[1]-t[1])/Math.max(1e-3,g.cT.y-g.cB.y)}}
-function coilHitAt(g,x,y){if(!g||!g.cT||!g.cs||!g.cs.live)return false;const s=coilScr(g),h=s.by-s.ty;return Math.abs(x-s.bx)<s.r*1.35+10&&y>s.by-h*.38&&y<s.by+Math.max(18,s.r*.25)}
 function coilStep(g,u,te,dt){const c=g.cs;if(!c)return;
-  if(te<2.2){c.st=te<0?.035:1-.965*Math.exp(-2.6*te)*Math.cos(Math.PI*2*1.15*te);c.v=0;c.live=false}/* 말린 롤 → 떨어지며 풀림 → 통통 튕김 */
-  else{c.live=true;const s=coilScr(g),L=g.cT.y-g.cB.y;let tSt=1,tOx=0;
-    if(cp.drag===g){tSt=THREE.MathUtils.clamp((cp.y-s.ty)/Math.max(1,s.by-s.ty),.7,1.8);tOx=THREE.MathUtils.clamp((cp.x-s.bx)/s.ppw,-L*.45,L*.45);/* 아래 끝이 커서를 따라옴(최대 1.8배) */
-      const a=Math.min(1,dt*20),id=1/Math.max(dt,1e-3);c.v=(tSt-c.st)*a*id;c.vox=(tOx-c.ox)*a*id;c.st+=(tSt-c.st)*a;c.ox+=(tOx-c.ox)*a}
-    else{
-      const n=4,h=dt/n;for(let i=0;i<n;i++){c.v+=(110*(tSt-c.st)-6*c.v)*h;c.st+=c.v*h;c.vox+=(60*(tOx-c.ox)-6.5*c.vox)*h;c.ox+=c.vox*h}}}/* 놓으면 용수철처럼 튕기며 제자리로 */
-  u.uSt.value=c.st;u.uOx.value=c.ox}
-const heroG=()=>groups.find(g=>g.hero);window.__coil=()=>{const g=heroG();return g&&g.cT?Object.assign(coilScr(g),{st:g.cs.st,ox:g.cs.ox,live:g.cs.live}):null};
-const cpDown=(x,y)=>{const g=heroG();if(coilHitAt(g,x,y)){cp.drag=g;cp.x=x;cp.y=y;return true}return false};
-const cpUp=()=>{if(cp.drag){cp.drag=null;setCur('')}};
-on('pointermove',e=>{cp.x=e.clientX;cp.y=e.clientY;if(e.pointerType==='mouse')setCur(cp.drag?'grabbing':(coilHitAt(heroG(),cp.x,cp.y)?'grab':''))},{passive:true});
-on('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0&&cpDown(e.clientX,e.clientY)){e.preventDefault();setCur('grabbing')}});
-on('pointerup',cpUp);on('pointercancel',cpUp);on('blur',cpUp);
-on('mouseout',e=>{if(!e.relatedTarget){cp.x=cp.y=-1e4}});
-on('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1&&cpDown(t.clientX,t.clientY))e.preventDefault()},{passive:false});/* 모바일: 리본 아래 끝을 터치했을 때만 당김(그 밖은 평소처럼 스크롤) */
-on('touchmove',e=>{if(!cp.drag)return;const t=e.touches[0];cp.x=t.clientX;cp.y=t.clientY;e.preventDefault()},{passive:false});
-on('touchend',cpUp);on('touchcancel',cpUp);
+  c.st=te<0?.035:te<2.2?1-.965*Math.exp(-2.6*te)*Math.cos(Math.PI*2*1.15*te):1;c.live=te>=2.2;u.uSt.value=c.st;u.uOx.value=0}
+const heroG=()=>groups.find(g=>g.hero);window.__coil=()=>{const g=heroG();return g&&g.cT?Object.assign(coilScr(g),{st:g.cs.st,live:g.cs.live}):null};
 const clock=new THREE.Clock();const ease=t=>t*t*((1.7+1)*t-1.7);
 let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;ribT.value=T;
   if(MOB&&T>3){fAcc+=dt;fN++;if(fN>=60){const avg=fAcc/fN;fAcc=0;fN=0;if(avg>.024&&DPR>1){DPR=Math.max(1,DPR-.25);renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,RHcur||innerHeight,false)}}}/* 모바일: 프레임이 느리면 해상도를 단계적으로 낮춤 */if(MOB)mx+=(mxT-mx)*Math.min(1,dt*(tx0==null?2.5:10));
@@ -857,7 +911,7 @@ let fAcc=0,fN=0;function frame(){if(!alive)return;const dt=Math.min(clock.getDel
     if(g.keep)g.fly.userData.plat.rotation.y+=dt*(g.i%2?-1:1)*Math.PI*2/40;// 받침대: 노니 왼쪽, 지우개 오른쪽, 브라이트닝 왼쪽, 레티날 오른쪽
     for(const it of g.items){if(it.amp)it.o.position.y=it.base+Math.sin(T*it.sp+it.base)*it.amp;if(it.dof){if(!it.o.userData.dipy)it.o.rotation.z+=dt*.05*it.sd;const pp=.5-.5*Math.cos(T*6.2832/(4+3*((it.base*7.3%1+1)%1))+it.sp*9);it.o.material.opacity=.5+.5*pp;it.o.material.color.setScalar(.85+.4*pp)}if(it.flake){it.o.rotation.y=it.ry0+hangAng(it.hg,T);
 }if(it.turn)it.o.rotation.y+=(mx*.6-it.o.rotation.y)*Math.min(1,dt*4)/* 제품: 마우스 위치로만 회전 */}
-    let q,q2=null;const eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;if(g.hero){if(g.t0==null&&!document.getElementById('ld'))g.t0=T;/* 로딩 화면이 사라진 뒤부터 그려지기 시작 */const p=Math.max(g.t0==null?0:THREE.MathUtils.clamp((T-g.t0-.3)/4.4,0,1),THREE.MathUtils.clamp(d/.3,0,1));q=1;if(g.coil){const u=g.coil.material.userData.u,te=g.t0==null?-1:T-g.t0-.4;/* 로딩이 끝나고 0.4초 뒤 풀리기 시작 */u.uIdle.value=te>3.5?Math.min(1,(te-3.5)/2):0;coilStep(g,u,te,dt)}}/* 말린 롤(눌린 용수철) → 아래로 떨어지며 풀림 → 통통 튕기다 멈춤 */
+    let q,q2=null;const eio=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;if(g.hero){if(g.t0==null&&!document.getElementById('ld'))g.t0=T;/* 로딩 화면이 사라진 뒤부터 그려지기 시작 */const p=Math.max(g.t0==null?0:THREE.MathUtils.clamp((T-g.t0-.3)/4.4,0,1),THREE.MathUtils.clamp(d/.3,0,1));q=1;if(g.orn&&!MOB)for(const o of g.orn)o.piv.rotation.z=o.a*Math.sin(T*o.w+o.ph);/* 줄에 매달린 오너먼트가 아주 약하게 흔들림 */if(g.coil&&g.coil.visible){const u=g.coil.material.userData.u,te=g.t0==null?-1:T-g.t0-.4;/* 로딩이 끝나고 0.4초 뒤 풀리기 시작 */u.uIdle.value=te>3.5?Math.min(1,(te-3.5)/2):0;coilStep(g,u,te,dt)}}/* 말린 롤(눌린 용수철) → 아래로 떨어지며 풀림 → 통통 튕기다 멈춤 */
     else{const r0=.42*dE,r1=-.03,p=THREE.MathUtils.clamp((d-r0)/(r1-r0),0,1);q=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2}
     g.q=q;g.show=(g.show??q)+(q-(g.show??q))*Math.min(1,dt*9);g.rib.material.userData.u.uShow.value=g.show;g.idle=(g.idle||0)+((g.show>.995?1:0)-(g.idle||0))*Math.min(1,dt*.8);g.rib.material.userData.u.uIdle.value=g.idle;if(g.rib2&&q2!=null){const u2=g.rib2.material.userData.u;g.show2=(g.show2??q2)+(q2-(g.show2??q2))*Math.min(1,dt*9);u2.uShow.value=g.show2;u2.uIdle.value=g.idle}}
   const lowOn=!MOB||cur>bandTop-innerHeight*1.2;
